@@ -4,17 +4,20 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, normalizeAiItem, type RuntimeStore } from '../app.ts';
+import { createApp, handleError, normalizeAiItem } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
+import { createMemoryDatabase } from './memoryDatabase.ts';
 
-const store: RuntimeStore = { items: structuredClone(INITIAL_GUIDE_ITEMS), reports: [] };
+const db = createMemoryDatabase(INITIAL_GUIDE_ITEMS);
 let server: Server;
 let baseUrl: string;
 
 before(async () => {
   process.env.REVIEW_KEY = 'test-only-key';
   delete process.env.GEMINI_API_KEY; // tests must never call the paid AI
-  server = createApp(store, () => {}).listen(0); // port 0 means any free port
+  const app = createApp(db);
+  app.use(handleError); // server.ts adds this last too
+  server = app.listen(0); // port 0 means any free port
   await once(server, 'listening');
   baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
@@ -144,7 +147,7 @@ test('demo path: report, approve, then found but still not verified', async () =
 
   const key = { 'x-review-key': 'test-only-key' };
   const approved = await post(
-    `/api/reports/${store.reports[0].id}/approve`,
+    `/api/reports/${sent.body.report.id}/approve`,
     {
       name: 'Thermocol plate',
       aliases: [],
@@ -163,6 +166,25 @@ test('demo path: report, approve, then found but still not verified', async () =
   assert.equal(body.status, 'found');
   assert.equal(body.item.verified, false);
   assert.equal(body.result.source_url, 'https://example.org/');
+});
+
+test('a report can be reviewed only once', async () => {
+  const key = { 'x-review-key': 'test-only-key' };
+  const sent = await post('/api/reports', { type: 'wrong', item_text: 'Newspaper', item_id: 'newspaper' });
+  const path = `/api/reports/${sent.body.report.id}/reject`;
+  assert.equal((await post(path, {}, key)).status, 200);
+  assertError(await post(path, {}, key), 409);
+  assertError(await post('/api/reports/999/reject', {}, key), 404);
+});
+
+test('a database failure gives a JSON 500 without details', async (t) => {
+  t.mock.method(console, 'error', () => {}); // keep the test output clean
+  t.mock.method(db, 'getItems', async () => {
+    throw new Error('secret database detail');
+  });
+  const reply = await search('newspaper');
+  assertError(reply, 500);
+  assert.doesNotMatch(JSON.stringify(reply.body), /secret/);
 });
 
 test('AI routes give a JSON error when no key is set', async () => {

@@ -1,16 +1,11 @@
 // All API routes. server.ts starts the server; tests use createApp() directly.
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
-import { INITIAL_GUIDE_ITEMS, type GuideItem } from './src/data/guideItems.ts';
+import type { Database, ReportStatus, ReportType } from './db.ts';
+import type { GuideItem } from './src/data/guideItems.ts';
 import { cleanSearchText, resolveItemResult, searchGuideItems } from './src/utils/wasteSearch.ts';
 import type { WasteCategory } from './src/data/wasteCatalog.ts';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 let aiClient: GoogleGenAI | null = null;
 function getAiClient(): GoogleGenAI {
@@ -27,54 +22,6 @@ const VALID_BINS: WasteCategory[] = ['wet', 'dry', 'sanitary', 'special'];
 const AI_FAILED_MESSAGE = 'The AI estimate did not work. Please try again.';
 const VALID_REPORT_TYPES = ['missing', 'wrong'] as const;
 const VALID_REPORT_STATUSES = ['pending', 'approved', 'rejected'] as const;
-
-type ReportType = (typeof VALID_REPORT_TYPES)[number];
-type ReportStatus = (typeof VALID_REPORT_STATUSES)[number];
-
-interface WasteReport {
-  id: string;
-  type: ReportType;
-  item_text: string;
-  item_id: string | null;
-  note: string;
-  status: ReportStatus;
-  created_at: string;
-  reviewed_at: string | null;
-}
-
-export interface RuntimeStore {
-  items: GuideItem[];
-  reports: WasteReport[];
-}
-
-const DATA_DIR = path.resolve(__dirname, 'data');
-const STORE_PATH = path.join(DATA_DIR, 'runtime-store.json');
-
-export function loadStore(): RuntimeStore {
-  try {
-    if (fs.existsSync(STORE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
-      if (Array.isArray(parsed?.items) && Array.isArray(parsed?.reports)) {
-        return { items: parsed.items, reports: parsed.reports };
-      }
-    }
-  } catch (err) {
-    console.warn('[Data Dynamos store] Failed to read runtime store, re-seeding:', err);
-  }
-  return {
-    items: structuredClone(INITIAL_GUIDE_ITEMS),
-    reports: [],
-  };
-}
-
-export function saveStore(store: RuntimeStore) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
-  } catch (err) {
-    console.error('[Data Dynamos store] Failed to persist runtime store:', err);
-  }
-}
 
 function slugifyId(name: string): string {
   const slug = name
@@ -264,8 +211,16 @@ export function normalizeAiItem(parsed: Record<string, unknown>, fallbackName: s
   };
 }
 
-// Tests pass their own store and an empty save function, so they never touch real data.
-export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => void = saveStore) {
+// Express 4 does not notice errors in async routes. This passes them to handleError,
+// so a database problem gives a JSON error instead of a page that never loads.
+function asyncRoute(route: (req: Request, res: Response) => Promise<void>) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    route(req, res).catch(next);
+  };
+}
+
+// The database is passed in, so tests can use one that lives in memory.
+export function createApp(db: Database) {
   const app = express();
   // Render sits in front of the app. Without this, all visitors would share one limit.
   app.set('trust proxy', 1);
@@ -283,7 +238,7 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
   });
 
   // ── CLAUDE.md Section 5: Waste Guide Search & Follow-Up Question Routes ──
-  app.get('/api/search', (req: Request, res: Response) => {
+  app.get('/api/search', asyncRoute(async (req, res) => {
     const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     // Text with no letters or numbers, such as "???", counts as empty.
     if (!cleanSearchText(rawQ)) {
@@ -294,12 +249,12 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
       sendApiError(res, 400, 'QUERY_TOO_LONG', 'Search query must be 80 characters or fewer.');
       return;
     }
-    res.json(searchGuideItems(store.items, rawQ));
-  });
+    res.json(searchGuideItems(await db.getItems(), rawQ));
+  }));
 
-  app.get('/api/items/:id/result', (req: Request, res: Response) => {
+  app.get('/api/items/:id/result', asyncRoute(async (req, res) => {
     const id = String(req.params.id || '').trim();
-    const item = store.items.find((entry) => entry.id === id);
+    const item = (await db.getItems()).find((entry) => entry.id === id);
     if (!item) {
       sendApiError(res, 404, 'ITEM_NOT_FOUND', 'We could not find that waste item.');
       return;
@@ -314,10 +269,10 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
       return;
     }
     res.json(resolveItemResult(item, String(answer)));
-  });
+  }));
 
   // ── CLAUDE.md Section 5 & 7: Resident Report Route (rate-limited) ──
-  app.post('/api/reports', (req: Request, res: Response) => {
+  app.post('/api/reports', asyncRoute(async (req, res) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     if (isReportLimited(ip)) {
       sendApiError(
@@ -350,45 +305,37 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
       return;
     }
     if (type === 'wrong') {
-      if (!itemId || !store.items.some((i) => i.id === itemId)) {
+      if (!itemId || !(await db.getItems()).some((i) => i.id === itemId)) {
         sendApiError(res, 400, 'INVALID_ITEM_ID', 'Please reference an existing item for a wrong-bin report.');
         return;
       }
     }
 
-    const report: WasteReport = {
-      id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    const report = await db.addReport({
       type: type as ReportType,
       item_text: itemText,
       item_id: type === 'wrong' ? itemId : null,
       note,
-      status: 'pending',
-      created_at: new Date().toISOString(),
-      reviewed_at: null,
-    };
-
-    store.reports.unshift(report);
-    save(store);
+    });
 
     res.status(201).json({ report });
-  });
+  }));
 
   // ── CLAUDE.md Section 5 & 7: Reviewer Routes (protected by x-review-key) ──
-  app.get('/api/reports', (req: Request, res: Response) => {
+  app.get('/api/reports', asyncRoute(async (req, res) => {
     if (!checkReviewKey(req, res)) return;
     const statusParam = typeof req.query.status === 'string' ? req.query.status.trim() : 'pending';
     if (!VALID_REPORT_STATUSES.includes(statusParam as ReportStatus)) {
       sendApiError(res, 400, 'INVALID_STATUS', 'Status must be pending, approved, or rejected.');
       return;
     }
-    const reports = store.reports.filter((r) => r.status === statusParam);
-    res.json({ reports });
-  });
+    res.json({ reports: await db.listReports(statusParam as ReportStatus) });
+  }));
 
-  app.post('/api/reports/:id/approve', (req: Request, res: Response) => {
+  app.post('/api/reports/:id/approve', asyncRoute(async (req, res) => {
     if (!checkReviewKey(req, res)) return;
     const reportId = String(req.params.id || '').trim();
-    const report = store.reports.find((r) => r.id === reportId);
+    const report = await db.getReport(reportId);
     if (!report) {
       sendApiError(res, 404, 'REPORT_NOT_FOUND', 'Report not found.');
       return;
@@ -432,80 +379,54 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
       return;
     }
 
-    let savedItem: GuideItem;
+    const items = await db.getItems();
+    const oldItem = items.find((item) => item.id === report.item_id);
+    const item: GuideItem = {
+      id: oldItem ? oldItem.id : slugifyId(name),
+      name,
+      aliases: aliases.length > 0 ? aliases : (oldItem?.aliases ?? []),
+      question: null,
+      verified: false, // only true after a teammate checks an official source
+      outcomes: [
+        {
+          answer: null,
+          label: `${bin[0].toUpperCase()}${bin.slice(1)} waste`,
+          bin: bin as WasteCategory,
+          reason,
+          prepare,
+          warning,
+          source_name: sourceName,
+          source_url: sourceUrl,
+        },
+      ],
+    };
 
-    if (report.type === 'wrong' && report.item_id) {
-      const idx = store.items.findIndex((i) => i.id === report.item_id);
-      if (idx === -1) {
-        sendApiError(res, 404, 'ITEM_NOT_FOUND', 'Referenced item no longer exists.');
-        return;
-      }
-      if (store.items[idx].question) {
-        sendApiError(
-          res,
-          409,
-          'QUESTION_ITEM_LOCKED',
-          'Items with a follow-up question must be edited in data/items.json instead.'
-        );
-        return;
-      }
-      savedItem = {
-        ...store.items[idx],
-        name,
-        aliases: aliases.length > 0 ? aliases : store.items[idx].aliases,
-        verified: false, // only true after a teammate checks an official source
-        outcomes: [
-          {
-            answer: null,
-            label: `${bin[0].toUpperCase()}${bin.slice(1)} waste`,
-            bin: bin as WasteCategory,
-            reason,
-            prepare,
-            warning,
-            source_name: sourceName,
-            source_url: sourceUrl,
-          },
-        ],
-      };
-      store.items[idx] = savedItem;
-    } else {
-      let id = slugifyId(name);
-      if (store.items.some((i) => i.id === id)) {
-        id = `${id}-${Date.now().toString(36).slice(-4)}`;
-      }
-      savedItem = {
-        id,
-        name,
-        aliases,
-        question: null,
-        verified: false, // only true after a teammate checks an official source
-        outcomes: [
-          {
-            answer: null,
-            label: `${bin[0].toUpperCase()}${bin.slice(1)} waste`,
-            bin: bin as WasteCategory,
-            reason,
-            prepare,
-            warning,
-            source_name: sourceName,
-            source_url: sourceUrl,
-          },
-        ],
-      };
-      store.items.push(savedItem);
+    // The database saves the item and closes the report together, or does neither.
+    const outcome = await db.approveReport(reportId, item);
+    if (outcome === 'not_found') {
+      sendApiError(res, 404, 'REPORT_NOT_FOUND', 'Report not found.');
+      return;
+    }
+    if (outcome === 'already_reviewed') {
+      sendApiError(res, 409, 'REPORT_ALREADY_REVIEWED', 'This report has already been reviewed.');
+      return;
+    }
+    if (outcome === 'has_question') {
+      sendApiError(res, 409, 'QUESTION_ITEM_LOCKED', 'This item has a follow-up question, so it must be edited in src/data/guideItems.ts instead.');
+      return;
+    }
+    if (outcome === 'name_taken') {
+      sendApiError(res, 409, 'NAME_TAKEN', 'An item with this name already exists.');
+      return;
     }
 
-    report.status = 'approved';
-    report.reviewed_at = new Date().toISOString();
-    save(store);
+    res.json({ report: await db.getReport(reportId), item });
+  }));
 
-    res.json({ report, item: savedItem });
-  });
-
-  app.post('/api/reports/:id/reject', (req: Request, res: Response) => {
+  app.post('/api/reports/:id/reject', asyncRoute(async (req, res) => {
     if (!checkReviewKey(req, res)) return;
     const reportId = String(req.params.id || '').trim();
-    const report = store.reports.find((r) => r.id === reportId);
+    const report = await db.getReport(reportId);
     if (!report) {
       sendApiError(res, 404, 'REPORT_NOT_FOUND', 'Report not found.');
       return;
@@ -514,11 +435,13 @@ export function createApp(store: RuntimeStore, save: (store: RuntimeStore) => vo
       sendApiError(res, 409, 'REPORT_ALREADY_REVIEWED', 'This report has already been reviewed.');
       return;
     }
-    report.status = 'rejected';
-    report.reviewed_at = new Date().toISOString();
-    save(store);
-    res.json({ report });
-  });
+    const rejected = await db.rejectReport(reportId);
+    if (!rejected) {
+      sendApiError(res, 409, 'REPORT_ALREADY_REVIEWED', 'This report has already been reviewed.');
+      return;
+    }
+    res.json({ report: rejected });
+  }));
 
   // ── Existing AI Fallback Classification Routes (4-bin aware) ──
   app.post('/api/classify', async (req: Request, res: Response) => {

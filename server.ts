@@ -4,7 +4,8 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createApp, handleError, loadStore } from './app.ts';
+import { createApp, handleError } from './app.ts';
+import { connectToSupabase } from './db.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -12,7 +13,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {
-  const app = createApp(loadStore());
+  const app = createApp(connectToSupabase());
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -43,7 +44,7 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Data Dynamos server:', err);
+startServer().catch((error) => {
+  console.error(`Could not start the server: ${error.message}`);
   process.exit(1);
 });
