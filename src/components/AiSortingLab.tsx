@@ -29,6 +29,7 @@ import { GuideSearch } from './GuideSearch';
 import { StageErrorBoundary } from './StageErrorBoundary';
 import { ImpactBreakdown } from './ImpactBreakdown';
 import { WasteFileUploader } from './WasteFileUploader';
+import { MultiImageWasteUploader } from './MultiImageWasteUploader';
 import { ReviewerPanel } from './ReviewerPanel';
 import { LabAmbientBackground } from './LabAmbientBackground';
 
@@ -609,6 +610,17 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             key={resetSignal}
             onFound={(found) => enqueueItems([buildWasteItemFromGuide(found)])}
             onAiEstimate={(item) => enqueueItems([item])}
+          />
+
+          <MultiImageWasteUploader
+            key={`multi-img-${resetSignal}`}
+            onSortClassified={(entries) =>
+              enqueueItems(
+                entries.map((entry) =>
+                  entry.kind === 'guide' ? buildWasteItemFromGuide(entry.found) : entry.item
+                )
+              )
+            }
           />
 
           {/* Toolbar Row: 4-Bin Filter Tabs + Batch & Reviewer Actions */}

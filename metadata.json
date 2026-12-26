@@ -1,6 +1,6 @@
 {
   "name": "Data Dynamos — Waste Segregation Guide for Chennai",
   "description": "Waste segregation guide for Chennai: search an item to find its bin, report missing items, and practise sorting in a 3D view.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
