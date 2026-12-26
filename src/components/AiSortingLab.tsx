@@ -71,8 +71,8 @@ function buildWasteItemFromGuide(found: FoundResponse): WasteItem {
       preparationTip: found.result.prepare || existing.preparationTip,
       reasoning: found.result.reason,
       warning: found.result.warning,
-      sourceName: found.result.source_name,
-      sourceUrl: found.result.source_url,
+      sourceName: found.result.source_name ?? undefined,
+      sourceUrl: found.result.source_url ?? undefined,
       verified: found.item.verified,
     };
   }
@@ -99,8 +99,8 @@ function buildWasteItemFromGuide(found: FoundResponse): WasteItem {
     methanePreventedGrams: bin === 'wet' ? 8.2 : 0,
     reasoning: found.result.reason,
     warning: found.result.warning,
-    sourceName: found.result.source_name,
-    sourceUrl: found.result.source_url,
+    sourceName: found.result.source_name ?? undefined,
+    sourceUrl: found.result.source_url ?? undefined,
     verified: found.item.verified,
   };
 }
@@ -799,7 +799,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                       >
                         {renderBinIcon(guideResponse.result.bin)}
                         <span>
-                          {BIN_META[guideResponse.result.bin].label} ({guideResponse.result.colour})
+                          {BIN_META[guideResponse.result.bin].label} ({BIN_META[guideResponse.result.bin].colourName})
                         </span>
                       </span>
                       <h3 className="text-base font-bold text-white">{guideResponse.item.name}</h3>
@@ -825,8 +825,10 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                     </p>
                   )}
                   <p className="text-[11px] text-[var(--color-lab-muted)]">
-                    {guideResponse.item.verified ? 'Verified rule · ' : 'Unverified draft · '}
-                    {guideResponse.result.source_name}
+                    {guideResponse.item.verified
+                      ? 'Verified rule'
+                      : 'Not yet checked against an official source'}
+                    {guideResponse.result.source_name && ` · ${guideResponse.result.source_name}`}
                     {guideResponse.result.source_url &&
                     guideResponse.result.source_url.startsWith('https://') ? (
                       <>
@@ -900,20 +902,16 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                   <div>
                     <p className="text-xs font-semibold text-[#e6a95c]">Not sure</p>
                     <p className="text-sm text-white mt-1">{guideResponse.message}</p>
-                    {guideResponse.warning && (
-                      <p className="text-xs text-[#f28588] font-medium mt-1">
-                        {guideResponse.warning}
-                      </p>
-                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() =>
                         openReportForm(
-                          'missing',
-                          guideResponse.query || queryInput.trim(),
-                          null
+                          // An item we already list is reported as wrong, not missing.
+                          guideResponse.item ? 'wrong' : 'missing',
+                          guideResponse.item?.name ?? guideResponse.query,
+                          guideResponse.item?.id ?? null
                         )
                       }
                       className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#3ba976] text-[#0b1410] hover:bg-[#4ec48d] inline-flex items-center gap-1.5 cursor-pointer"

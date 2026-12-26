@@ -74,6 +74,8 @@ export function WasteFileUploader({ onEnqueueBatch }: WasteFileUploaderProps) {
         );
         if (result.ok && result.data) {
           readyToThrow.push(...result.data);
+          const skipped = parsed.unknownEntries.length - result.data.length;
+          if (skipped > 0) warnings.push(`The AI could not choose a bin for ${skipped} item(s).`);
         } else {
           warnings.push(
             result.error ||

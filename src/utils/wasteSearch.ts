@@ -14,8 +14,8 @@ export interface FoundResponse {
     reason: string;
     prepare: string;
     warning: string | null;
-    source_name: string;
-    source_url: string;
+    source_name: string | null;
+    source_url: string | null;
   };
 }
 
@@ -44,8 +44,6 @@ export interface UnknownResponse {
     name: string;
     verified: boolean;
   };
-  warning?: string | null;
-  prepare?: string;
 }
 
 export type GuideSearchResponse =
@@ -57,11 +55,12 @@ export type GuideSearchResponse =
 /**
  * Cleans text per CLAUDE.md Section 6:
  * lowercase, trim, remove punctuation, collapse spaces.
+ * \p{L}, \p{M} and \p{N} mean letters, vowel signs and digits in any script, so Tamil works.
  */
 export function cleanSearchText(input: string): string {
   return input
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -106,14 +105,12 @@ export function formatOutcomeResponse(
     return {
       status: 'unknown',
       query: queryForUnknown,
-      message: `${outcome.reason} ${outcome.prepare}`.trim(),
+      message: [outcome.reason, outcome.prepare, outcome.warning].filter(Boolean).join(' '),
       item: {
         id: item.id,
         name: item.name,
         verified: item.verified,
       },
-      warning: outcome.warning,
-      prepare: outcome.prepare,
     };
   }
 
@@ -126,40 +123,25 @@ export function formatOutcomeResponse(
     },
     result: {
       bin: outcome.bin,
-      colour: BIN_META[outcome.bin].colourName,
+      colour: BIN_META[outcome.bin].colourName.toLowerCase(),
       reason: outcome.reason,
       prepare: outcome.prepare,
       warning: outcome.warning,
-      source_name: outcome.source_name,
-      source_url: outcome.source_url,
+      // Without a link there is no real source to show yet.
+      source_name: outcome.source_url ? outcome.source_name : null,
+      source_url: outcome.source_url || null,
     },
   };
 }
 
+/** Any `answer` must already be one of the item's options; the route checks that. */
 export function resolveItemResult(
   item: GuideItem,
-  answer?: string | null
+  answer?: string,
+  query: string = item.name
 ): FoundResponse | QuestionResponse | UnknownResponse {
   if (item.question) {
-    const cleanedAnswer = typeof answer === 'string' ? cleanSearchText(answer) : '';
-    if (!cleanedAnswer) {
-      return {
-        status: 'question',
-        item: {
-          id: item.id,
-          name: item.name,
-          verified: item.verified,
-        },
-        question: item.question,
-        options: item.outcomes
-          .filter((o) => o.answer !== null)
-          .map((o) => ({ answer: o.answer as string, label: o.label })),
-      };
-    }
-
-    const matched = item.outcomes.find(
-      (o) => o.answer && cleanSearchText(o.answer) === cleanedAnswer
-    );
+    const matched = item.outcomes.find((o) => o.answer !== null && o.answer === answer);
     if (!matched) {
       return {
         status: 'question',
@@ -174,14 +156,14 @@ export function resolveItemResult(
           .map((o) => ({ answer: o.answer as string, label: o.label })),
       };
     }
-    return formatOutcomeResponse(item, matched, item.name);
+    return formatOutcomeResponse(item, matched, query);
   }
 
   const single = item.outcomes[0];
   if (!single) {
     return {
       status: 'unknown',
-      query: item.name,
+      query,
       message: 'Not sure which bin to use yet. Please report this item for review.',
       item: {
         id: item.id,
@@ -190,7 +172,11 @@ export function resolveItemResult(
       },
     };
   }
-  return formatOutcomeResponse(item, single, item.name);
+  return formatOutcomeResponse(item, single, query);
+}
+
+function isRiskyItem(item: GuideItem): boolean {
+  return item.outcomes.some((o) => o.bin === 'special' || o.bin === 'sanitary');
 }
 
 /**
@@ -219,12 +205,23 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
     }
   }
   if (exactMatches.length === 1) {
-    return resolveItemResult(exactMatches[0]);
+    return resolveItemResult(exactMatches[0], undefined, rawQuery.trim());
   }
   if (exactMatches.length > 1) {
     return {
       status: 'choose',
       matches: exactMatches.slice(0, 5).map((i) => ({ id: i.id, name: i.name })),
+    };
+  }
+
+  // Safety: an unlabelled or unknown substance must never get a bin from its container,
+  // such as "unlabelled plastic bottle" matching "plastic bottle".
+  if (['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) => queryTokenSet.has(w))) {
+    return {
+      status: 'unknown',
+      query: rawQuery.trim(),
+      message:
+        'Not sure. Do not open, smell or pour out anything unlabelled. Keep it closed and ask the sanitation team.',
     };
   }
 
@@ -249,12 +246,15 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
     fullMatches.sort((a, b) => b.wordCount - a.wordCount);
     const maxWords = fullMatches[0].wordCount;
     const top = fullMatches.filter((m) => m.wordCount === maxWords);
-    if (top.length === 1) {
-      return resolveItemResult(top[0].item);
+    // Safety: if a hazardous or sanitary item also matched, ask instead of deciding.
+    // Otherwise "broken glass tubelight" would be found as ordinary glass.
+    const riskyLosers = fullMatches.filter((m) => m.wordCount < maxWords && isRiskyItem(m.item));
+    if (top.length === 1 && (riskyLosers.length === 0 || isRiskyItem(top[0].item))) {
+      return resolveItemResult(top[0].item, undefined, rawQuery.trim());
     }
     return {
       status: 'choose',
-      matches: top.slice(0, 5).map((m) => ({ id: m.item.id, name: m.item.name })),
+      matches: [...riskyLosers, ...top].slice(0, 5).map((m) => ({ id: m.item.id, name: m.item.name })),
     };
   }
 
@@ -266,23 +266,6 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
     queryTokenSet.has('bulb') ||
     queryTokenSet.has('fluorescent') ||
     queryTokenSet.has('cfl');
-
-  // Safety rule: if the query mentions "unlabelled" or "unknown powder", avoid suggesting unrelated items.
-  const isUnknownHazardQuery =
-    queryTokenSet.has('unlabelled') ||
-    queryTokenSet.has('unlabeled') ||
-    queryTokenSet.has('powder');
-
-  if (isUnknownHazardQuery) {
-    return {
-      status: 'unknown',
-      query: rawQuery.trim(),
-      message:
-        'Not sure. Do not open unlabelled packets or powders — keep intact and ask the sanitation team.',
-      warning: 'Do not open, inhale, or pour out unknown substances.',
-      prepare: 'Do not open it; ask the sanitation team.',
-    };
-  }
 
   const partialMatches: Array<{ item: GuideItem; overlap: number }> = [];
   for (const item of items) {

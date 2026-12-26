@@ -29,7 +29,7 @@ test('Section 8: all 20 guide test items resolve as specified', () => {
         assert.equal(r.status, 'found');
         if (r.status === 'found') {
           assert.equal(r.result.bin, 'dry');
-          assert.equal(r.result.colour, 'Blue');
+          assert.equal(r.result.colour, 'blue');
         }
       },
     },
@@ -53,7 +53,7 @@ test('Section 8: all 20 guide test items resolve as specified', () => {
         assert.equal(r.status, 'found');
         if (r.status === 'found') {
           assert.equal(r.result.bin, 'sanitary');
-          assert.equal(r.result.colour, 'Red');
+          assert.equal(r.result.colour, 'red');
           assert.match(r.result.prepare.toLowerCase(), /wrap/);
         }
       },
@@ -74,7 +74,7 @@ test('Section 8: all 20 guide test items resolve as specified', () => {
         assert.equal(r.status, 'found');
         if (r.status === 'found') {
           assert.equal(r.result.bin, 'special');
-          assert.equal(r.result.colour, 'Black');
+          assert.equal(r.result.colour, 'black');
         }
       },
     },

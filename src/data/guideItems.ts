@@ -67,7 +67,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'newspaper',
     name: 'Newspaper',
-    aliases: ['daily newspaper', 'daily newspaper stack', 'newsprint', 'paper', 'seithithal', 'akhbar'],
+    aliases: ['daily newspaper', 'daily newspaper stack', 'newsprint', 'seithithal', 'akhbar'],
     question: null,
     verified: false,
     outcomes: [
@@ -277,7 +277,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'milk-packet',
     name: 'Milk packet',
-    aliases: ['milk pouch', 'milk cover', 'plastic milk packet', 'milk carton', 'tetra pak'],
+    aliases: ['milk pouch', 'milk cover', 'plastic milk packet'],
     question: null,
     verified: false,
     outcomes: [
@@ -296,7 +296,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'paper-cup',
     name: 'Paper cup',
-    aliases: ['tea cup', 'coffee cup', 'disposable paper cup', 'chai cup'],
+    aliases: ['disposable paper cup', 'paper tea cup', 'paper coffee cup'],
     question: null,
     verified: false,
     outcomes: [
@@ -315,7 +315,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'broken-drinking-glass',
     name: 'Broken drinking glass',
-    aliases: ['broken glass', 'broken tumbler', 'shattered glass', 'glass shards', 'broken cup'],
+    aliases: ['broken glass', 'broken tumbler', 'shattered glass', 'glass shards'],
     question: null,
     verified: false,
     outcomes: [

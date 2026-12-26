@@ -365,7 +365,7 @@ export function ImpactBreakdown({
                     <td className="py-3.5 px-5">
                       <p className="font-semibold text-[var(--color-lab-ink)]">
                         {item.name}
-                        {item.isCustom ? ' · AI Custom' : ''}
+                        {item.isCustom ? ' · Estimate, not checked' : ''}
                       </p>
                       <p className="text-[11px] text-[var(--color-lab-muted)] mt-0.5 font-mono">
                         {item.spectralSignature}
