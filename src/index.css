@@ -424,3 +424,67 @@
 .walkthrough-chevron-right {
   animation: walkthroughChevronRight 2.2s ease-in-out infinite;
 }
+
+/* ── Landing Page Editorial Polish: Scroll Progress, Reveal Choreography & Photo Vignettes ── */
+.scroll-progress-hairline {
+  background: linear-gradient(90deg, #0b5d3f 0%, #1b6b4a 52%, #34b17a 100%);
+  transform-origin: 0% 50%;
+  will-change: transform;
+}
+
+.editorial-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 560ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.editorial-reveal--visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.editorial-photo-vignette {
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    rgba(24, 19, 12, 0) 56%,
+    rgba(24, 19, 12, 0.16) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(19, 32, 26, 0.08);
+}
+
+.editorial-photo-vignette-dark {
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(18, 15, 10, 0) 52%,
+    rgba(10, 16, 13, 0.3) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(237, 242, 238, 0.08);
+}
+
+.editorial-park-horizon {
+  background:
+    radial-gradient(
+      75% 95% at 50% 100%,
+      rgba(229, 198, 152, 0.22) 0%,
+      rgba(229, 198, 152, 0.06) 52%,
+      transparent 80%
+    ),
+    linear-gradient(
+      180deg,
+      var(--color-canvas) 0%,
+      #eff2ea 48%,
+      #ebf0e9 100%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+

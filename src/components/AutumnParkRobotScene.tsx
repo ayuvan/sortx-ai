@@ -785,10 +785,10 @@ export function AutumnParkRobotScene() {
     <section
       data-testid="autumn-park-robot-section"
       aria-label="Interactive autumn park leaf-sweeping robot"
-      className="relative z-10 border-t border-[var(--color-line)] bg-[#ebf0e9]"
+      className="relative z-10 bg-[#ebf0e9]"
     >
-      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 py-8 sm:py-10">
-        <div className="rounded-2xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface)] shadow-[0_18px_40px_-24px_rgba(18,32,25,0.28)]">
+      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-2 pb-10 sm:pb-12">
+        <div className="rounded-xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface)]">
           {/* Interactive Pixelated Autumn Park Canvas */}
           <div className="relative w-full aspect-[360/152] bg-[#e8efe8] overflow-hidden">
             <canvas
@@ -799,15 +799,19 @@ export function AutumnParkRobotScene() {
               className="w-full h-full block cursor-pointer"
               style={{ imageRendering: 'pixelated' }}
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-black/[0.06]"
+            />
 
             {/* Subtle top-left compost tally */}
-            <div className="pointer-events-none absolute top-2.5 left-2.5 sm:top-4 sm:left-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#101a16]/75 backdrop-blur-sm text-white text-[11px] font-mono tabular-nums">
+            <div className="pointer-events-none absolute top-2.5 left-2.5 sm:top-4 sm:left-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#101a16]/75 backdrop-blur-sm text-white text-[11px] font-mono tabular-nums">
               <Leaf className="w-3.5 h-3.5 text-[#52c790]" />
               <span data-testid="park-compost-count">{compostedCount} leaves composted</span>
             </div>
 
             {/* Subtle top-right interactive hint */}
-            <div className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 absolute top-4 right-4 px-2.5 py-1 rounded-md bg-[#101a16]/60 backdrop-blur-sm text-white/90 text-[11px]">
+            <div className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 absolute top-4 right-4 px-2.5 py-1 rounded-lg bg-[#101a16]/60 backdrop-blur-sm text-white/90 text-[11px]">
               <span>Click sky, robot, bin, or park bench to interact</span>
             </div>
           </div>

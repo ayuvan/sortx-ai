@@ -25,12 +25,17 @@ import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
 import { WelcomeIntro } from './WelcomeIntro';
 import { AutumnLeavesOverlay } from './AutumnLeavesOverlay';
 import { AutumnParkRobotScene } from './AutumnParkRobotScene';
+import { RevealOnScroll } from './RevealOnScroll';
 import {
   FlashcardGestureWalkthrough,
   hasCompletedFlashcardWalkthrough,
   markFlashcardWalkthroughCompleted,
   type WalkthroughStep,
 } from './FlashcardGestureWalkthrough';
+import {
+  computeImpactBarMetrics,
+  computeScrollProgress,
+} from '../utils/landingMetrics';
 
 interface HomePageProps {
   onLaunchAiLab: () => void;
@@ -272,31 +277,53 @@ const OUTCOME_ROWS = [
     material: 'PET Plastic Bottles',
     stream: 'Dry Waste',
     landfill: '450 years',
+    landfillDays: 450 * 365,
     recovered: '6 weeks → polyester fiber & bottle flakes',
+    recoveryTime: '6 weeks',
+    recoveryPath: 'polyester fiber & bottle flakes',
+    recoveryDays: 42,
     savings: '1.17 kg CO₂e per kg',
+    co2SavedKgPerKg: 1.17,
   },
   {
     material: 'Aluminum Cans',
     stream: 'Dry Waste',
     landfill: '200 years',
+    landfillDays: 200 * 365,
     recovered: '60 days → infinitely remelted cans',
+    recoveryTime: '60 days',
+    recoveryPath: 'infinitely remelted cans',
+    recoveryDays: 60,
     savings: '9.5 kg CO₂e per kg',
+    co2SavedKgPerKg: 9.5,
   },
   {
     material: 'Corrugated Cardboard',
     stream: 'Dry Waste',
     landfill: '2 months (gas)',
+    landfillDays: 60,
     recovered: '4 weeks → kraft linerboard pulp',
+    recoveryTime: '4 weeks',
+    recoveryPath: 'kraft linerboard pulp',
+    recoveryDays: 28,
     savings: '3.0 kg CO₂e per kg',
+    co2SavedKgPerKg: 3.0,
   },
   {
     material: 'Kitchen Food Scraps',
     stream: 'Wet Waste',
     landfill: '2–6 months (CH₄)',
+    landfillDays: 120,
     recovered: '5 weeks → nutrient compost & biogas',
+    recoveryTime: '5 weeks',
+    recoveryPath: 'nutrient compost & biogas',
+    recoveryDays: 35,
     savings: '0.8 kg CO₂e per kg',
+    co2SavedKgPerKg: 0.8,
   },
 ];
+
+const OUTCOME_BARS = computeImpactBarMetrics(OUTCOME_ROWS);
 
 const NAV_ITEMS = [
   { href: '#education', label: 'Recycling Guide' },
@@ -350,6 +377,7 @@ export function HomePage({
   const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const lastScrollYRef = useRef(0);
+  const scrollProgressBarRef = useRef<HTMLDivElement | null>(null);
   const closeNavTimerRef = useRef<number | null>(null);
   const swipeDragRef = useRef<{
     pointerId: number;
@@ -422,6 +450,14 @@ export function HomePage({
         0,
         document.documentElement.scrollHeight - window.innerHeight
       );
+      if (scrollProgressBarRef.current) {
+        const ratio = computeScrollProgress(
+          currentY,
+          document.documentElement.scrollHeight,
+          window.innerHeight
+        );
+        scrollProgressBarRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
       setShowBackToTop((prev) =>
         shouldShowBackToTop(currentY, prevY, maxScroll, prev)
       );
@@ -436,6 +472,7 @@ export function HomePage({
         setMobileHeaderHidden(false);
       }
     };
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll, { passive: true });
     return () => {
@@ -677,6 +714,19 @@ export function HomePage({
         />
       )}
       {introStage !== 'waiting' && <AutumnLeavesOverlay />}
+      {introStage !== 'waiting' && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 z-50 h-[2.5px] bg-[var(--color-wet)]/10 pointer-events-none"
+        >
+          <div
+            ref={scrollProgressBarRef}
+            data-testid="scroll-progress-hairline"
+            className="scroll-progress-hairline h-full w-full"
+            style={{ transform: 'scaleX(0)' }}
+          />
+        </div>
+      )}
       <div
         data-testid="home-page-shell"
         data-intro-state={introStage}
@@ -877,7 +927,7 @@ export function HomePage({
             {/* Bounded 3D Parallax Architectural Showcase — strictly clipped so it never overlaps dashboard cards */}
             <div className="lg:col-span-7 perspective-stage flex items-stretch">
               <div
-                className="relative w-full h-[260px] sm:h-[360px] md:h-[420px] lg:h-full lg:min-h-[440px] rounded-xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface-muted)] shadow-[0_22px_48px_-24px_rgba(18,32,25,0.28)] transition-transform duration-200 ease-out will-change-transform"
+                className="relative w-full h-[260px] sm:h-[360px] md:h-[420px] lg:h-full lg:min-h-[440px] rounded-xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface-muted)] transition-transform duration-200 ease-out will-change-transform"
                 style={{
                   transform: `rotateX(${heroTiltX.toFixed(2)}deg) rotateY(${heroTiltY.toFixed(2)}deg)`,
                 }}
@@ -891,7 +941,11 @@ export function HomePage({
                     transform: `scale(1.1) translate3d(${imgParallaxX.toFixed(1)}px, ${imgParallaxY.toFixed(1)}px, 0)`,
                   }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#0d1914]/72 via-[#0d1914]/10 to-[#0d1914]/55 pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#0d1914]/70 via-[#0d1914]/10 to-[#0d1914]/52 pointer-events-none" />
+                <div
+                  aria-hidden="true"
+                  className="editorial-photo-vignette absolute inset-0 rounded-xl pointer-events-none"
+                />
                 <div className="absolute top-4 left-4 right-4 sm:top-6 sm:left-6 sm:right-6 text-white">
                   <p className="text-xs text-white/85 mb-0.5">Data Dynamos Recovery Pavilion</p>
                   <p className="font-display text-base sm:text-lg font-semibold leading-snug">
@@ -900,8 +954,8 @@ export function HomePage({
                 </div>
 
                 {/* Grounded bottom-left callout safely inside frame bounds */}
-                <div className="absolute left-3 right-3 sm:right-auto sm:left-5 bottom-3 sm:bottom-5 inline-flex items-center gap-3 bg-[var(--color-surface)]/95 backdrop-blur-sm border border-[var(--color-line)] rounded-lg px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_14px_32px_-12px_rgba(18,32,25,0.28)]">
-                  <div className="w-9 h-9 rounded-md bg-[var(--color-dry-soft)] flex items-center justify-center text-[var(--color-dry)] shrink-0">
+                <div className="absolute left-3 right-3 sm:right-auto sm:left-5 bottom-3 sm:bottom-5 inline-flex items-center gap-3 bg-[var(--color-surface)]/95 backdrop-blur-sm border border-[var(--color-line)] rounded-lg px-3.5 py-2.5 sm:px-4 sm:py-3">
+                  <div className="w-9 h-9 rounded-lg bg-[var(--color-dry-soft)] flex items-center justify-center text-[var(--color-dry)] shrink-0">
                     <Recycle className="w-4.5 h-4.5" />
                   </div>
                   <div className="min-w-0">
@@ -922,26 +976,27 @@ export function HomePage({
             data-testid="home-dashboard"
             className="relative z-10 mt-10 sm:mt-14 pt-8 border-t border-[var(--color-line)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-stretch"
           >
-            {DASHBOARD_CARDS.map((card) => {
+            {DASHBOARD_CARDS.map((card, idx) => {
               const Icon = card.icon;
               return (
-                <div
-                  key={card.id}
-                  data-testid={`dashboard-card-${card.id}`}
-                  className="h-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6 shadow-[0_10px_28px_-20px_rgba(18,32,25,0.2)] hover:border-[var(--color-wet)]/40 transition-colors"
-                >
+                <RevealOnScroll key={card.id} delayMs={idx * 60} className="h-full">
                   <div
-                    className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3.5 ${card.accentClass}`}
+                    data-testid={`dashboard-card-${card.id}`}
+                    className="h-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-5 sm:p-6 hover:border-[var(--color-wet)]/45 transition-colors"
                   >
-                    <Icon className="w-4.5 h-4.5" />
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3.5 ${card.accentClass}`}
+                    >
+                      <Icon className="w-4.5 h-4.5" />
+                    </div>
+                    <h2 className="font-display text-base font-bold text-[var(--color-ink)] leading-snug">
+                      {card.title}
+                    </h2>
+                    <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--color-ink-muted)] mt-1.5">
+                      {card.desc}
+                    </p>
                   </div>
-                  <h2 className="font-display text-base font-bold text-[var(--color-ink)] leading-snug">
-                    {card.title}
-                  </h2>
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--color-ink-muted)] mt-1.5">
-                    {card.desc}
-                  </p>
-                </div>
+                </RevealOnScroll>
               );
             })}
           </div>
@@ -950,7 +1005,7 @@ export function HomePage({
         {/* ── 02. Recycling Education: 4 Waste Streams & Rules Flashcards ── */}
         <section id="education" className="bg-[var(--color-surface)] border-y border-[var(--color-line)] py-14 sm:py-20 md:py-24">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
+            <RevealOnScroll className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 sm:mb-12">
               <div className="max-w-2xl">
                 <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3">
                   01. Recycling Fundamentals
@@ -992,73 +1047,79 @@ export function HomePage({
                   );
                 })}
               </div>
-            </div>
+            </RevealOnScroll>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10">
-              {GUIDE_ORDER.map((id) => {
+              {GUIDE_ORDER.map((id, idx) => {
                 const card = RULE_CARDS[id];
                 const isActive = activeGuide === id;
                 return (
-                  <TiltSurface key={id} maxTilt={5}>
-                    <article
-                      data-testid={`rule-card-${id}`}
-                      onClick={() => openRulesFlashcard(id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openRulesFlashcard(id);
-                        }
-                      }}
-                      className="h-full rounded-xl overflow-hidden border transition-all cursor-pointer bg-[var(--color-canvas)] hover:shadow-[0_18px_36px_-22px_rgba(18,32,25,0.28)]"
-                      style={{
-                        borderColor: isActive ? card.accentColor : 'var(--color-line)',
-                        boxShadow: isActive ? `0 0 0 1px ${card.accentColor}33` : undefined,
-                      }}
-                    >
-                      <div className="aspect-[4/3] overflow-hidden bg-[var(--color-surface-muted)]">
-                        <img
-                          src={card.image}
-                          alt={card.imageAlt}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
-                        />
-                      </div>
-                      <div className="p-5 sm:p-7">
-                        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 mb-3">
-                          <h3 className="text-xl sm:text-2xl font-bold text-[var(--color-ink)] flex items-center gap-2.5">
-                            <span style={{ color: card.accentColor }}>
-                              {renderGuideIcon(id, 'w-5 h-5')}
+                  <RevealOnScroll key={id} delayMs={idx * 70} className="h-full">
+                    <TiltSurface maxTilt={5}>
+                      <article
+                        data-testid={`rule-card-${id}`}
+                        onClick={() => openRulesFlashcard(id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openRulesFlashcard(id);
+                          }
+                        }}
+                        className="h-full rounded-xl overflow-hidden border transition-colors cursor-pointer bg-[var(--color-canvas)] hover:bg-[var(--color-surface)]"
+                        style={{
+                          borderColor: isActive ? card.accentColor : 'var(--color-line)',
+                          boxShadow: isActive ? `0 0 0 1px ${card.accentColor}2e` : undefined,
+                        }}
+                      >
+                        <div className="relative aspect-[4/3] overflow-hidden bg-[var(--color-surface-muted)] border-b border-[var(--color-line)]">
+                          <img
+                            src={card.image}
+                            alt={card.imageAlt}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="editorial-photo-vignette absolute inset-0 pointer-events-none"
+                          />
+                        </div>
+                        <div className="p-5 sm:p-7">
+                          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 mb-3">
+                            <h3 className="text-xl sm:text-2xl font-bold text-[var(--color-ink)] flex items-center gap-2.5">
+                              <span style={{ color: card.accentColor }}>
+                                {renderGuideIcon(id, 'w-5 h-5')}
+                              </span>
+                              <span>{card.label}</span>
+                            </h3>
+                            <span
+                              className="text-xs font-medium whitespace-nowrap"
+                              style={{ color: card.accentColor }}
+                            >
+                              {card.streamTag}
                             </span>
-                            <span>{card.label}</span>
-                          </h3>
-                          <span
-                            className="text-xs font-medium whitespace-nowrap"
-                            style={{ color: card.accentColor }}
-                          >
-                            {card.streamTag}
-                          </span>
-                        </div>
-                        <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] mb-5">
-                          {card.summary}
-                        </p>
-                        <div className="border-t border-[var(--color-line)] pt-4 flex flex-col gap-3">
-                          <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-                            <strong className="text-[var(--color-ink)]">Includes:</strong>{' '}
-                            {card.includesText}
+                          </div>
+                          <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] mb-5">
+                            {card.summary}
                           </p>
-                          <span
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold"
-                            style={{ color: card.accentColor }}
-                          >
-                            <span>View rules flashcard</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </span>
+                          <div className="border-t border-[var(--color-line)] pt-4 flex flex-col gap-3">
+                            <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+                              <strong className="text-[var(--color-ink)]">Includes:</strong>{' '}
+                              {card.includesText}
+                            </p>
+                            <span
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                              style={{ color: card.accentColor }}
+                            >
+                              <span>View rules flashcard</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  </TiltSurface>
+                      </article>
+                    </TiltSurface>
+                  </RevealOnScroll>
                 );
               })}
             </div>
@@ -1067,66 +1128,132 @@ export function HomePage({
 
         {/* ── 03. Material Outcomes Comparative Table ── */}
         <section id="outcomes" className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 py-14 sm:py-20 md:py-24">
-          <div className="max-w-2xl mb-8 sm:mb-10">
-            <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3">
-              02. Why Accuracy Matters
-            </p>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[var(--color-ink)] mb-4">
-              Landfill timelines versus closed-loop recovery.
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--color-ink-muted)] leading-relaxed">
-              When wet food mixes with dry paper, anaerobic decay creates methane—a greenhouse gas 28 times stronger than carbon dioxide—and ruins clean fibers for recycling mills.
-            </p>
-          </div>
+          <RevealOnScroll className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8 sm:mb-10">
+            <div className="max-w-2xl">
+              <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3">
+                02. Why Accuracy Matters
+              </p>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[var(--color-ink)] mb-4">
+                Landfill timelines versus closed-loop recovery.
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--color-ink-muted)] leading-relaxed">
+                When wet food mixes with dry paper, anaerobic decay creates methane—a greenhouse gas 28 times stronger than carbon dioxide—and ruins clean fibers for recycling mills.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--color-ink-muted)] shrink-0">
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block w-5 h-1.5 rounded-full bg-[#b25f32]" aria-hidden="true" />
+                <span>Landfill persistence</span>
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block w-5 h-1.5 rounded-full bg-[var(--color-wet)]" aria-hidden="true" />
+                <span>Closed-loop recovery &amp; CO₂e avoided</span>
+              </span>
+            </div>
+          </RevealOnScroll>
 
-          <div className="border border-[var(--color-line)] rounded-xl bg-[var(--color-surface)] overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[640px]">
-              <thead>
-                <tr className="border-b border-[var(--color-line)] text-xs font-medium text-[var(--color-ink-muted)] bg-[var(--color-canvas)]">
-                  <th className="py-3.5 px-6">Material Type</th>
-                  <th className="py-3.5 px-6">Target Bin</th>
-                  <th className="py-3.5 px-6">Landfill Timeline (Approx.)</th>
-                  <th className="py-3.5 px-6">Recovered Pathway</th>
-                  <th className="py-3.5 px-6 text-right">Carbon Avoided (Approx.)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-line)] text-sm">
-                {OUTCOME_ROWS.map((row) => (
-                  <tr key={row.material} className="hover:bg-[var(--color-canvas)]/60 transition-colors">
-                    <td className="py-4 px-6 font-medium text-[var(--color-ink)]">{row.material}</td>
-                    <td className="py-4 px-6">
-                      <span
-                        className={`text-xs font-semibold ${
-                          row.stream === 'Dry Waste' ? 'text-[var(--color-dry)]' : 'text-[var(--color-wet)]'
-                        }`}
-                      >
-                        {row.stream}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 font-mono text-xs text-[var(--color-ink-muted)] tabular-nums">
-                      {row.landfill}
-                    </td>
-                    <td className="py-4 px-6 text-[var(--color-ink-muted)]">{row.recovered}</td>
-                    <td className="py-4 px-6 text-right font-mono text-xs font-semibold text-[var(--color-ink)] tabular-nums">
-                      {row.savings}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <RevealOnScroll delayMs={70}>
+            <div
+              data-testid="material-impact-card"
+              className="border border-[var(--color-line)] rounded-xl bg-[var(--color-surface)] overflow-hidden"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="border-b border-[var(--color-line)] text-xs font-medium text-[var(--color-ink-muted)] bg-[var(--color-canvas)]">
+                      <th className="py-3.5 px-6">Material Type</th>
+                      <th className="py-3.5 px-6">Target Bin</th>
+                      <th className="py-3.5 px-6">Landfill Timeline (Approx.)</th>
+                      <th className="py-3.5 px-6">Recovered Pathway</th>
+                      <th className="py-3.5 px-6 text-right">Carbon Avoided (Approx.)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-line)] text-sm">
+                    {OUTCOME_ROWS.map((row, idx) => {
+                      const bar = OUTCOME_BARS[idx];
+                      const isDry = row.stream === 'Dry Waste';
+                      return (
+                        <tr
+                          key={row.material}
+                          data-testid={`impact-row-${idx}`}
+                          className="hover:bg-[var(--color-canvas)]/65 transition-colors align-top"
+                        >
+                          <td className="py-4 px-6 font-medium text-[var(--color-ink)]">
+                            {row.material}
+                          </td>
+                          <td className="py-4 px-6">
+                            <span
+                              className={`text-xs font-semibold whitespace-nowrap ${
+                                isDry ? 'text-[var(--color-dry)]' : 'text-[var(--color-wet)]'
+                              }`}
+                            >
+                              {row.stream}
+                            </span>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="font-mono text-xs font-medium text-[var(--color-ink)] tabular-nums">
+                              {row.landfill}
+                            </div>
+                            <div
+                              aria-hidden="true"
+                              className="mt-2 h-1.5 w-full max-w-[164px] rounded-full bg-[var(--color-surface-muted)] overflow-hidden"
+                            >
+                              <div
+                                className="h-full rounded-full bg-[#b25f32]"
+                                style={{ width: `${bar.landfillBarPct}%` }}
+                              />
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="text-sm text-[var(--color-ink-muted)]">
+                              <span className="font-mono text-xs font-semibold text-[var(--color-ink)] tabular-nums">
+                                {row.recoveryTime}
+                              </span>
+                              <span className="mx-1.5 text-[var(--color-ink-muted)]/70">→</span>
+                              <span>{row.recoveryPath}</span>
+                            </div>
+                            <div
+                              aria-hidden="true"
+                              className="mt-2 h-1.5 w-full max-w-[164px] rounded-full bg-[var(--color-surface-muted)] overflow-hidden"
+                            >
+                              <div
+                                className="h-full rounded-full bg-[var(--color-wet)]"
+                                style={{ width: `${bar.recoveryBarPct}%` }}
+                              />
+                            </div>
+                          </td>
+                          <td className="py-4 px-6 text-right">
+                            <div className="font-mono text-xs font-semibold text-[var(--color-ink)] tabular-nums whitespace-nowrap">
+                              {row.savings}
+                            </div>
+                            <div
+                              aria-hidden="true"
+                              className="mt-2 ml-auto h-1.5 w-full max-w-[136px] rounded-full bg-[var(--color-surface-muted)] overflow-hidden"
+                            >
+                              <div
+                                className="h-full ml-auto rounded-full bg-[var(--color-wet)]"
+                                style={{ width: `${bar.co2BarPct}%` }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)]/70 text-[11px] leading-relaxed text-[var(--color-ink-muted)]">
+                <strong className="text-[var(--color-ink)]">Source:</strong> U.S. EPA (Environmental Protection Agency — Waste Reduction Model / Sustainable Materials Management). Values shown are approximate benchmarks and may vary depending on material composition, contamination levels, moisture content, regional recycling infrastructure, and local disposal conditions.
+              </div>
             </div>
-            <div className="px-4 sm:px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)]/70 text-[11px] leading-relaxed text-[var(--color-ink-muted)]">
-              <strong className="text-[var(--color-ink)]">Source:</strong> U.S. EPA (Environmental Protection Agency — Waste Reduction Model / Sustainable Materials Management). Values shown are approximate benchmarks and may vary depending on material composition, contamination levels, moisture content, regional recycling infrastructure, and local disposal conditions.
-            </div>
-          </div>
+          </RevealOnScroll>
         </section>
 
         {/* ── 04. SORTX Technology Showcase ── */}
         <section id="ai-tech" className="bg-[#101a16] text-[#edf2ee] py-14 sm:py-20 md:py-28 overflow-hidden">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-5">
+              <RevealOnScroll className="lg:col-span-5">
                 <p className="text-xs font-medium tracking-wide text-[#52c790] mb-3 sm:mb-4">
                   03. Meet SORTX
                 </p>
@@ -1177,11 +1304,11 @@ export function HomePage({
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
+              </RevealOnScroll>
 
-              <div className="lg:col-span-7 perspective-stage">
+              <RevealOnScroll delayMs={80} className="lg:col-span-7 perspective-stage">
                 <TiltSurface maxTilt={5}>
-                  <div className="relative rounded-xl overflow-hidden border border-[#2a3f35] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.6)] bg-[#0b1310]">
+                  <div className="relative rounded-xl overflow-hidden border border-[#2a3f35] bg-[#0b1310]">
                     <div className="aspect-[16/9] w-full overflow-hidden">
                       <img
                         src={SCANNER_IMG}
@@ -1191,6 +1318,10 @@ export function HomePage({
                       />
                     </div>
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0d1612]/88 via-[#0d1612]/20 to-transparent pointer-events-none" />
+                    <div
+                      aria-hidden="true"
+                      className="editorial-photo-vignette-dark absolute inset-0 rounded-xl pointer-events-none"
+                    />
                     <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4">
                       <div>
                         <p className="text-[11px] sm:text-xs text-[#a8bab0] mb-1">
@@ -1206,15 +1337,15 @@ export function HomePage({
                     </div>
                   </div>
                 </TiltSurface>
-              </div>
+              </RevealOnScroll>
             </div>
           </div>
         </section>
 
         {/* ── 05. Preparation Guide & Final Transition CTA ── */}
-        <section id="preparation" className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 py-14 sm:py-20 md:py-24">
+        <section id="preparation" className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-14 pb-10 sm:pt-20 sm:pb-14 md:pt-24 md:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div className="lg:col-span-5">
+            <RevealOnScroll className="lg:col-span-5">
               <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3">
                 04. Daily Sorting Habits
               </p>
@@ -1224,61 +1355,103 @@ export function HomePage({
               <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] mb-6 sm:mb-8">
                 Simple household habits can improve waste segregation and make recycling and composting more effective.
               </p>
-              <div className="aspect-[4/3] w-full rounded-xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface-muted)]">
+              <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-[var(--color-line)] bg-[var(--color-surface-muted)]">
                 <img
                   src={HABITS_IMG}
                   alt="Modern home kitchen corner featuring neatly aligned blue, green, red, and black four-stream recycling bins under a warm oak counter with rinsed glass jar, flattened cardboard, and fruit scraps"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
+                <div
+                  aria-hidden="true"
+                  className="editorial-photo-vignette absolute inset-0 rounded-xl pointer-events-none"
+                />
               </div>
-            </div>
+            </RevealOnScroll>
 
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-              {PREP_STEPS.map((step) => (
-                <div
-                  key={step.num}
-                  className="p-5 sm:p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)]"
-                >
-                  <p className="font-mono text-xs font-medium text-[var(--color-wet)] mb-2">
-                    {step.num}
-                  </p>
-                  <h3 className="text-lg font-bold text-[var(--color-ink)] mb-2">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                    {step.desc}
-                  </p>
-                </div>
+              {PREP_STEPS.map((step, idx) => (
+                <RevealOnScroll key={step.num} delayMs={idx * 60} className="h-full">
+                  <div className="h-full p-5 sm:p-6 rounded-xl bg-[var(--color-surface)] border border-[var(--color-line)] hover:border-[var(--color-wet)]/40 transition-colors">
+                    <p className="font-mono text-xs font-medium text-[var(--color-wet)] mb-2 tabular-nums">
+                      {step.num}
+                    </p>
+                    <h3 className="text-lg font-bold text-[var(--color-ink)] mb-2">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
+                      {step.desc}
+                    </p>
+                  </div>
+                </RevealOnScroll>
               ))}
 
-              {/* Final Practice Transition Banner spanning 2 cols */}
-              <div className="sm:col-span-2 p-6 sm:p-7 rounded-xl bg-[var(--color-surface-muted)] border border-[var(--color-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-wet)] mb-2">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Interactive 3D Practice Site</span>
+              {/* Practice Banner spanning 2 cols */}
+              <RevealOnScroll delayMs={180} className="sm:col-span-2">
+                <div className="p-6 sm:p-7 rounded-xl bg-[var(--color-surface-muted)] border border-[var(--color-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-wet)] mb-2">
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Interactive 3D Practice Site</span>
+                    </div>
+                    <h3 className="text-lg sm:text-xl font-bold text-[var(--color-ink)]">
+                      Test SORTX on 20 real waste items.
+                    </h3>
+                    <p className="text-sm text-[var(--color-ink-muted)] mt-1">
+                      Watch each item get scanned, thrown into animated 3D Dry, Wet, Sanitary, or Special bins, and tallied with full environmental metrics.
+                    </p>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-[var(--color-ink)]">
-                    Test SORTX on 20 real waste items.
-                  </h3>
-                  <p className="text-sm text-[var(--color-ink-muted)] mt-1">
-                    Watch each item get scanned, thrown into animated 3D Dry, Wet, Sanitary, or Special bins, and tallied with full environmental metrics.
-                  </p>
+                  <button
+                    type="button"
+                    onClick={onLaunchAiLab}
+                    className="w-full sm:w-auto justify-center px-6 py-3.5 text-sm font-semibold bg-[var(--color-ink)] text-white rounded-lg hover:bg-[var(--color-wet)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>Enter AI Sorting Lab</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={onLaunchAiLab}
-                  className="w-full sm:w-auto justify-center px-6 py-3.5 text-sm font-semibold bg-[var(--color-ink)] text-white rounded-lg hover:bg-[var(--color-wet)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>Enter AI Sorting Lab</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
+              </RevealOnScroll>
             </div>
           </div>
         </section>
+
+        {/* ── Smooth Editorial-to-Park Horizon Transition & Closing CTA Band ── */}
+        <section
+          aria-label="Put sorting into practice"
+          data-testid="editorial-park-transition"
+          className="editorial-park-horizon pt-6 sm:pt-10 pb-6 sm:pb-8"
+        >
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10">
+            <RevealOnScroll>
+              <div
+                data-testid="editorial-park-cta"
+                className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)]/92 backdrop-blur-sm px-6 py-6 sm:px-8 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+              >
+                <div className="max-w-xl">
+                  <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-1.5">
+                    Put it into practice
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+                    Every correctly sorted item keeps parks cleaner and streams pure.
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  data-testid="closing-launch-sortx-btn"
+                  onClick={onLaunchAiLab}
+                  className="group w-full sm:w-auto justify-center px-6 py-3.5 text-sm font-semibold bg-[var(--color-wet)] text-white rounded-lg hover:bg-[#15573c] transition-colors inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Launch SORTX AI</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1" />
+                </button>
+              </div>
+            </RevealOnScroll>
+          </div>
+        </section>
       </main>
+
+      {/* ── End-of-Page Interactive Autumn Park & Leaf-Sweeping Robot ── */}
+      <AutumnParkRobotScene />
 
       {/* ── Quiet Editorial Footer ── */}
       <footer className="border-t border-[var(--color-line)] bg-[var(--color-surface)]">
@@ -1304,9 +1477,6 @@ export function HomePage({
           </div>
         </div>
       </footer>
-
-      {/* ── End-of-Page Interactive Autumn Park & Leaf-Sweeping Robot ── */}
-      <AutumnParkRobotScene />
 
       {/* ── Interactive Back-to-Top Button (appears >= 50% down while scrolling up) ── */}
       {(() => {
