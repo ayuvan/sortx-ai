@@ -21,7 +21,6 @@ import {
 } from 'lucide-react';
 import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
 import { ALL_CATALOG_ITEMS } from '../data/wasteCatalog';
-import { GuideSearch } from './GuideSearch';
 import { WelcomeIntro } from './WelcomeIntro';
 
 interface HomePageProps {
@@ -565,19 +564,6 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
       </header>
 
       <main id="top">
-        {/* ── Search box: the first thing on the page ── */}
-        <section
-          data-testid="home-search"
-          className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-6 sm:pt-8"
-        >
-          <div className="rounded-xl bg-[var(--color-lab-bg)] text-[var(--color-lab-ink)] p-4 sm:p-6">
-            <h2 className="font-display text-xl sm:text-2xl font-bold mb-4">
-              Which bin does it go in?
-            </h2>
-            <GuideSearch />
-          </div>
-        </section>
-
         {/* ── 01. Hero with Bounded 3D Perspective Parallax (zero overlap on scroll) ── */}
         <section className="relative max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-8 pb-14 sm:pt-10 sm:pb-16 md:pt-14 md:pb-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">

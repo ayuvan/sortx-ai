@@ -10,7 +10,7 @@ import {
 import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '../utils/wasteSearch';
 
 interface GuideSearchProps {
-  // The sorting page uses these to play the 3D animation. The home page leaves them out.
+  // The sorting page uses these to play the 3D animation.
   onFound?: (found: FoundResponse) => void;
   onAiEstimate?: (item: WasteItem) => void;
 }
