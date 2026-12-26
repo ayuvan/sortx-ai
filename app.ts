@@ -4,7 +4,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { GoogleGenAI } from '@google/genai';
 import type { Database, ReportStatus, ReportType } from './db.ts';
 import type { GuideItem } from './src/data/guideItems.ts';
-import { cleanSearchText, resolveItemResult, searchGuideItems } from './src/utils/wasteSearch.ts';
+import { cleanSearchText, isUnidentified, resolveItemResult, searchGuideItems } from './src/utils/wasteSearch.ts';
 import type { WasteCategory } from './src/data/wasteCatalog.ts';
 
 let aiClient: GoogleGenAI | null = null;
@@ -457,6 +457,11 @@ export function createApp(db: Database) {
       return;
     }
 
+    if (isUnidentified(rawItem)) {
+      sendApiError(res, 400, 'UNSAFE_TO_GUESS', 'Do not open anything unlabelled. Keep it closed and ask the sanitation team.');
+      return;
+    }
+
     if (!process.env.GEMINI_API_KEY) {
       sendApiError(res, 503, 'AI_UNAVAILABLE', 'AI estimates are not available right now.');
       return;
@@ -509,11 +514,11 @@ export function createApp(db: Database) {
     const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
     const cleanedItems: string[] = rawItems
       .map((entry: unknown) => (typeof entry === 'string' ? entry.trim() : ''))
-      .filter((name: string) => name.length >= 2 && name.length <= 100)
+      .filter((name: string) => name.length >= 2 && name.length <= 100 && !isUnidentified(name))
       .slice(0, 25);
 
     if (cleanedItems.length === 0) {
-      sendApiError(res, 400, 'INVALID_ITEMS', 'Provide at least one valid waste item name.');
+      sendApiError(res, 400, 'INVALID_ITEMS', 'There are no items here that the AI can estimate. Do not open anything unlabelled.');
       return;
     }
 

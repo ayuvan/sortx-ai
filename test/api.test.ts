@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createApp, handleError, normalizeAiItem } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
+import { isUnidentified } from '../src/utils/wasteSearch.ts';
 import { createMemoryDatabase } from './memoryDatabase.ts';
 
 const db = createMemoryDatabase(INITIAL_GUIDE_ITEMS);
@@ -190,6 +191,16 @@ test('a database failure gives a JSON 500 without details', async (t) => {
 test('AI routes give a JSON error when no key is set', async () => {
   assertError(await post('/api/classify', { item: 'old toy' }), 503);
   assertError(await post('/api/classify-batch', { items: ['old toy'] }), 503);
+});
+
+test('the AI is never asked about something unidentified', async () => {
+  assertError(await post('/api/classify', { item: 'unlabelled white powder' }), 400);
+  assertError(await post('/api/classify-batch', { items: ['unknown liquid'] }), 400);
+
+  // The page hides its AI button when the search text or the item's name is unidentified.
+  const { body } = await search('blue powder');
+  assert.equal(isUnidentified(body.item.name), true);
+  assert.equal(isUnidentified('coconut shell'), false);
 });
 
 test('the AI may choose any of our bins, but the code never chooses for it', () => {

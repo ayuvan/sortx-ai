@@ -175,6 +175,15 @@ export function resolveItemResult(
   return formatOutcomeResponse(item, single, query);
 }
 
+/**
+ * True if the text describes something nobody has identified, such as an unlabelled packet.
+ * Neither the guide nor the AI may give these a bin.
+ */
+export function isUnidentified(text: string): boolean {
+  const words = tokenize(text);
+  return ['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) => words.includes(w));
+}
+
 function isRiskyItem(item: GuideItem): boolean {
   return item.outcomes.some((o) => o.bin === 'special' || o.bin === 'sanitary');
 }
@@ -216,7 +225,7 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
 
   // Safety: an unlabelled or unknown substance must never get a bin from its container,
   // such as "unlabelled plastic bottle" matching "plastic bottle".
-  if (['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) => queryTokenSet.has(w))) {
+  if (isUnidentified(rawQuery)) {
     return {
       status: 'unknown',
       query: rawQuery.trim(),

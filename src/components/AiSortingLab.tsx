@@ -32,7 +32,7 @@ import {
   searchWasteGuide,
   submitWasteReport,
 } from '../services/wasteAiClient';
-import type { FoundResponse, GuideSearchResponse } from '../utils/wasteSearch';
+import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '../utils/wasteSearch';
 import type { PaceMode } from '../utils/trajectoryMath';
 import type { GardenTheme } from '../three/gardenBackgrounds';
 import { SortingStage, type StageStatus } from '../three/SortingStage';
@@ -919,21 +919,24 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                       <Flag className="w-3.5 h-3.5" />
                       <span>Report this item</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={aiFallbackLoading}
-                      onClick={() =>
-                        void handleAiEstimateFallback(guideResponse.query || queryInput.trim())
-                      }
-                      className="px-4 py-2 text-xs font-medium rounded-lg bg-[#1c2b25] border border-[var(--color-lab-border)] text-[#d7e5de] hover:border-[#4ec48d] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                    >
-                      {aiFallbackLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3.5 h-3.5" />
-                      )}
-                      <span>Estimate with AI &amp; sort in 3D</span>
-                    </button>
+                    {/* The AI must not guess a bin for something unidentified. */}
+                    {!isUnidentified(`${guideResponse.query} ${guideResponse.item?.name ?? ''}`) && (
+                      <button
+                        type="button"
+                        disabled={aiFallbackLoading}
+                        onClick={() =>
+                          void handleAiEstimateFallback(guideResponse.query || queryInput.trim())
+                        }
+                        className="px-4 py-2 text-xs font-medium rounded-lg bg-[#1c2b25] border border-[var(--color-lab-border)] text-[#d7e5de] hover:border-[#4ec48d] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        {aiFallbackLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                        <span>Estimate with AI &amp; sort in 3D</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
