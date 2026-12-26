@@ -488,3 +488,274 @@
   }
 }
 
+/* ── 4-Bin Lab: Futuristic AI-Meets-Nature Ambient Laboratory Background ── */
+.lab-bg-base {
+  background:
+    radial-gradient(110% 72% at 50% 0%, rgba(20, 62, 46, 0.42) 0%, transparent 62%),
+    radial-gradient(88% 60% at 15% 58%, rgba(16, 56, 42, 0.34) 0%, transparent 68%),
+    radial-gradient(84% 58% at 88% 72%, rgba(14, 52, 41, 0.32) 0%, transparent 66%),
+    linear-gradient(180deg, #091310 0%, #0d1915 44%, #0a1511 78%, #070f0c 100%);
+}
+
+.lab-bg-glow-top {
+  background: radial-gradient(
+    circle,
+    rgba(40, 152, 104, 0.2) 0%,
+    rgba(22, 92, 65, 0.08) 45%,
+    transparent 72%
+  );
+  animation: labAmbientPulseA 20s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-glow-bottom {
+  background: radial-gradient(
+    circle,
+    rgba(32, 136, 98, 0.17) 0%,
+    rgba(16, 76, 56, 0.07) 46%,
+    transparent 72%
+  );
+  animation: labAmbientPulseB 24s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(110, 231, 183, 0.036) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(110, 231, 183, 0.036) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 86% 78% at 50% 45%, rgba(0, 0, 0, 0.9) 25%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 86% 78% at 50% 45%, rgba(0, 0, 0, 0.9) 25%, transparent 100%);
+}
+
+.lab-bg-wave-a {
+  animation: labWaveDriftA 26s ease-in-out infinite;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0.6) 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0.6) 68%, transparent 100%);
+  will-change: transform, opacity;
+}
+
+.lab-bg-wave-b {
+  animation: labWaveDriftB 32s ease-in-out infinite;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.95) 30%, rgba(0, 0, 0, 0.55) 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.95) 30%, rgba(0, 0, 0, 0.55) 72%, transparent 100%);
+  will-change: transform, opacity;
+}
+
+.lab-bg-constellation-a {
+  animation: labMeshDriftA 28s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-constellation-b {
+  animation: labMeshDriftB 34s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-scan-primary {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(52, 199, 136, 0.04) 68%,
+    rgba(110, 231, 183, 0.14) 98%,
+    rgba(167, 243, 208, 0.2) 100%
+  );
+  border-bottom: 1px solid rgba(110, 231, 183, 0.16);
+  animation: labScanSweepPrimary 15s linear infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-scan-secondary {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(46, 174, 128, 0.03) 74%,
+    rgba(92, 214, 157, 0.1) 100%
+  );
+  border-bottom: 1px solid rgba(92, 214, 157, 0.1);
+  animation: labScanSweepSecondary 23s linear infinite;
+  will-change: transform, opacity;
+}
+
+.lab-bg-particle-a,
+.lab-bg-particle-b {
+  background: radial-gradient(
+    circle,
+    rgba(167, 243, 208, 0.95) 0%,
+    rgba(74, 214, 152, 0.55) 48%,
+    transparent 100%
+  );
+  box-shadow: 0 0 10px 2px rgba(58, 198, 138, 0.35);
+  will-change: transform, opacity;
+}
+
+.lab-bg-particle-a {
+  animation: labParticleFloatA 24s ease-in-out infinite;
+}
+
+.lab-bg-particle-b {
+  animation: labParticleFloatB 28s ease-in-out infinite;
+}
+
+.lab-bg-leaf {
+  animation: labLeafFloat 36s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes labAmbientPulseA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.09);
+    opacity: 1;
+  }
+}
+
+@keyframes labAmbientPulseB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(0.95);
+    opacity: 0.96;
+  }
+}
+
+@keyframes labWaveDriftA {
+  0%, 100% {
+    transform: translate3d(-3%, 0, 0) scaleY(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(4%, -14px, 0) scaleY(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes labWaveDriftB {
+  0%, 100% {
+    transform: translate3d(4%, 0, 0) scaleY(1.04);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-4%, 12px, 0) scaleY(0.94);
+    opacity: 0.96;
+  }
+}
+
+@keyframes labMeshDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(10px, -14px, 0);
+    opacity: 0.95;
+  }
+}
+
+@keyframes labMeshDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(-12px, 12px, 0);
+    opacity: 0.92;
+  }
+}
+
+@keyframes labScanSweepPrimary {
+  0% {
+    transform: translate3d(0, -14vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes labScanSweepSecondary {
+  0% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.6;
+  }
+  84% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(0, -16vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes labParticleFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+  }
+  33% {
+    transform: translate3d(14px, -24px, 0) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-10px, -42px, 0) scale(0.98);
+  }
+}
+
+@keyframes labParticleFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  40% {
+    transform: translate3d(-16px, -28px, 0) scale(1.16);
+  }
+  75% {
+    transform: translate3d(12px, -14px, 0) scale(0.9);
+  }
+}
+
+@keyframes labLeafFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--leaf-rot, 0deg));
+  }
+  35% {
+    transform: translate3d(14px, -22px, 0) rotate(calc(var(--leaf-rot, 0deg) + 12deg));
+  }
+  70% {
+    transform: translate3d(-10px, 14px, 0) rotate(calc(var(--leaf-rot, 0deg) - 9deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-bg-glow-top,
+  .lab-bg-glow-bottom,
+  .lab-bg-wave-a,
+  .lab-bg-wave-b,
+  .lab-bg-constellation-a,
+  .lab-bg-constellation-b,
+  .lab-bg-scan-primary,
+  .lab-bg-scan-secondary,
+  .lab-bg-particle-a,
+  .lab-bg-particle-b,
+  .lab-bg-leaf {
+    animation: none !important;
+  }
+  .lab-bg-scan-primary,
+  .lab-bg-scan-secondary {
+    display: none;
+  }
+}
+
+

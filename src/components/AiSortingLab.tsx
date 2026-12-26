@@ -30,6 +30,7 @@ import { StageErrorBoundary } from './StageErrorBoundary';
 import { ImpactBreakdown } from './ImpactBreakdown';
 import { WasteFileUploader } from './WasteFileUploader';
 import { ReviewerPanel } from './ReviewerPanel';
+import { LabAmbientBackground } from './LabAmbientBackground';
 
 const IDLE_STAGE: StageStatus = {
   phase: 'idle',
@@ -333,11 +334,13 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   return (
     <div
       id="stage-top"
-      className="min-h-screen bg-[var(--color-lab-bg)] text-[var(--color-lab-ink)] overflow-x-clip"
+      className="relative isolate min-h-screen bg-[#08100d] text-[var(--color-lab-ink)] overflow-x-clip"
       data-state={stageStatus.phase}
     >
+      <LabAmbientBackground />
+
       {/* ── Top Bar ── */}
-      <header className="sticky top-0 z-40 bg-[#0e1613]/95 border-b border-[var(--color-lab-border)]">
+      <header className="sticky top-0 z-40 bg-[#0e1613]/92 backdrop-blur-md border-b border-[var(--color-lab-border)]">
         <div className="max-w-[1320px] mx-auto px-6 md:px-10 h-16 flex items-center justify-between gap-8">
           <button
             type="button"
@@ -387,7 +390,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
         </div>
       </header>
 
-      <main>
+      <main className="relative z-10">
         {/* ── 3D Four-Bin Interactive Sorting Stage ── */}
         {stageFailed ? (
           <section className="max-w-[1320px] mx-auto px-6 md:px-10 pt-8">
@@ -764,7 +767,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
         />
       </main>
 
-      <footer className="border-t border-[var(--color-lab-border)] bg-[#0b120f]">
+      <footer className="relative z-10 border-t border-[var(--color-lab-border)] bg-[#0b120f]/92 backdrop-blur-sm">
         <div className="max-w-[1320px] mx-auto px-6 md:px-10 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
           <p>
             <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
