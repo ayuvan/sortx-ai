@@ -25,6 +25,12 @@ import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
 import { WelcomeIntro } from './WelcomeIntro';
 import { AutumnLeavesOverlay } from './AutumnLeavesOverlay';
 import { AutumnParkRobotScene } from './AutumnParkRobotScene';
+import {
+  FlashcardGestureWalkthrough,
+  hasCompletedFlashcardWalkthrough,
+  markFlashcardWalkthroughCompleted,
+  type WalkthroughStep,
+} from './FlashcardGestureWalkthrough';
 
 interface HomePageProps {
   onLaunchAiLab: () => void;
@@ -334,12 +340,27 @@ export function HomePage({
   const [activeGuide, setActiveGuide] = useState<GuideCategory>('dry');
   const [flashcardOpen, setFlashcardOpen] = useState(false);
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const [swipeTransition, setSwipeTransition] = useState(false);
+  const [swipePhase, setSwipePhase] = useState<'idle' | 'exiting' | 'entering'>('idle');
+  const [swipeEnterFrom, setSwipeEnterFrom] = useState<1 | -1>(1);
+  const [walkthroughStep, setWalkthroughStep] = useState<WalkthroughStep>('done');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopNavOpen, setDesktopNavOpen] = useState(false);
   const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const lastScrollYRef = useRef(0);
   const closeNavTimerRef = useRef<number | null>(null);
+  const swipeDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    currentX: number;
+    axis: 'none' | 'x' | 'y';
+    moved: boolean;
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const flashcardTimersRef = useRef<number[]>([]);
 
   const openDesktopNav = () => {
     if (closeNavTimerRef.current !== null) {
@@ -430,11 +451,57 @@ export function HomePage({
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   };
 
+  const clearFlashcardTimers = useCallback(() => {
+    flashcardTimersRef.current.forEach((id) => window.clearTimeout(id));
+    flashcardTimersRef.current = [];
+  }, []);
+
+  const scheduleFlashcardTimer = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      flashcardTimersRef.current = flashcardTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    flashcardTimersRef.current.push(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    return () => clearFlashcardTimers();
+  }, [clearFlashcardTimers]);
+
+  const closeRulesFlashcard = useCallback(() => {
+    clearFlashcardTimers();
+    swipeDragRef.current = null;
+    suppressNextClickRef.current = false;
+    setSwipeOffsetX(0);
+    setSwipeTransition(false);
+    setSwipePhase('idle');
+    setFlashcardOpen(false);
+  }, [clearFlashcardTimers]);
+
   const openRulesFlashcard = (category: GuideCategory) => {
+    clearFlashcardTimers();
+    swipeDragRef.current = null;
+    suppressNextClickRef.current = false;
+    setSwipeOffsetX(0);
+    setSwipeTransition(false);
+    setSwipePhase('idle');
     setActiveGuide(category);
     setFlashcardFlipped(false);
     setFlashcardOpen(true);
+
+    const isMobileOrTablet = typeof window !== 'undefined' && window.innerWidth < 1024;
+    if (isMobileOrTablet && !hasCompletedFlashcardWalkthrough()) {
+      setWalkthroughStep('tap');
+    } else {
+      setWalkthroughStep('done');
+    }
   };
+
+  const skipWalkthrough = useCallback(() => {
+    markFlashcardWalkthroughCompleted();
+    setWalkthroughStep('done');
+  }, []);
 
   const stepFlashcard = (delta: -1 | 1) => {
     const idx = GUIDE_ORDER.indexOf(activeGuide);
@@ -443,11 +510,144 @@ export function HomePage({
     setFlashcardFlipped(false);
   };
 
+  const triggerSwipeFlashcard = (direction: -1 | 1) => {
+    // direction = 1 means swiped left (next bin), -1 means swiped right (previous bin)
+    if (swipePhase !== 'idle') return;
+    setSwipePhase('exiting');
+    setSwipeTransition(true);
+    setSwipeOffsetX(direction === 1 ? -340 : 340);
+
+    if (walkthroughStep === 'swipe') {
+      markFlashcardWalkthroughCompleted();
+      setWalkthroughStep('swipe_done');
+      scheduleFlashcardTimer(() => {
+        setWalkthroughStep('done');
+      }, 850);
+    }
+
+    scheduleFlashcardTimer(() => {
+      setActiveGuide((prev) => {
+        const idx = GUIDE_ORDER.indexOf(prev);
+        const nextIdx = (idx + direction + GUIDE_ORDER.length) % GUIDE_ORDER.length;
+        return GUIDE_ORDER[nextIdx];
+      });
+      setFlashcardFlipped(false);
+      setSwipeEnterFrom(direction);
+      setSwipeTransition(false);
+      setSwipeOffsetX(direction === 1 ? 220 : -220);
+      setSwipePhase('entering');
+
+      scheduleFlashcardTimer(() => {
+        setSwipeTransition(true);
+        setSwipeOffsetX(0);
+        scheduleFlashcardTimer(() => {
+          setSwipeTransition(false);
+          setSwipePhase('idle');
+        }, 300);
+      }, 24);
+    }, 190);
+  };
+
+  const handleFlashcardTapFlip = () => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
+    if (swipePhase !== 'idle') return;
+    setFlashcardFlipped((f) => !f);
+
+    if (walkthroughStep === 'tap') {
+      setWalkthroughStep('tap_done');
+      scheduleFlashcardTimer(() => {
+        setWalkthroughStep('swipe');
+      }, 650);
+    }
+  };
+
+  const handleFlashcardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+    if (swipePhase !== 'idle') return;
+    if ((e.target as HTMLElement).closest('button')) return;
+
+    swipeDragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      currentX: e.clientX,
+      axis: 'none',
+      moved: false,
+    };
+    setSwipeTransition(false);
+  };
+
+  const handleFlashcardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = swipeDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    drag.currentX = e.clientX;
+
+    if (drag.axis === 'none') {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        drag.axis = 'x';
+        drag.moved = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Synthetic pointer events may not support capture
+        }
+      } else if (Math.abs(dy) > 12) {
+        drag.axis = 'y';
+      }
+    }
+
+    if (drag.axis === 'x') {
+      const clamped = Math.max(-220, Math.min(220, dx));
+      setSwipeOffsetX(clamped);
+    }
+  };
+
+  const finishFlashcardDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = swipeDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    swipeDragRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+
+    const finalX = Number.isFinite(e.clientX) ? e.clientX : drag.currentX;
+    const dx = finalX - drag.startX;
+    const dy = (Number.isFinite(e.clientY) ? e.clientY : drag.startY) - drag.startY;
+    const isHorizontalFlick =
+      (drag.axis === 'x' && drag.moved) ||
+      (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.15);
+
+    if (isHorizontalFlick) {
+      suppressNextClickRef.current = true;
+      scheduleFlashcardTimer(() => {
+        suppressNextClickRef.current = false;
+      }, 120);
+
+      if (Math.abs(dx) >= 48) {
+        triggerSwipeFlashcard(dx < 0 ? 1 : -1);
+      } else {
+        setSwipeTransition(true);
+        setSwipeOffsetX(0);
+        scheduleFlashcardTimer(() => setSwipeTransition(false), 240);
+      }
+    }
+  };
+
   useEffect(() => {
     if (!flashcardOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setFlashcardOpen(false);
+        closeRulesFlashcard();
       } else if (e.key === 'ArrowRight') {
         stepFlashcard(1);
       } else if (e.key === 'ArrowLeft') {
@@ -1135,13 +1335,15 @@ export function HomePage({
       {flashcardOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0d1612]/65 backdrop-blur-sm overflow-y-auto"
-          onClick={() => setFlashcardOpen(false)}
+          onClick={closeRulesFlashcard}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="rules-flashcard-title"
             data-testid="rules-flashcard"
+            data-active-guide={activeGuide}
+            data-flipped={flashcardFlipped ? 'true' : 'false'}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg my-auto"
           >
@@ -1153,179 +1355,255 @@ export function HomePage({
               <button
                 type="button"
                 aria-label="Close rules flashcard"
-                onClick={() => setFlashcardOpen(false)}
+                onClick={closeRulesFlashcard}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* 3D Flip Container */}
-            <div className="perspective-stage">
-              <div
-                onClick={() => setFlashcardFlipped((f) => !f)}
-                className="relative w-full h-[500px] sm:h-[440px] preserve-3d transition-transform duration-500 ease-out cursor-pointer"
-                style={{
-                  transform: flashcardFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                }}
-              >
-                {/* FRONT FACE: Golden Rule, Do & Don't */}
+            {/* 3D Flip + Mobile/Tablet Swipe Container */}
+            <div
+              data-testid="flashcard-swipe-surface"
+              onPointerDown={handleFlashcardPointerDown}
+              onPointerMove={handleFlashcardPointerMove}
+              onPointerUp={finishFlashcardDrag}
+              onPointerCancel={finishFlashcardDrag}
+              className="relative perspective-stage touch-pan-y select-none"
+            >
+              {/* Directional swipe preview hints on mobile/tablet while dragging */}
+              {swipePhase === 'idle' && Math.abs(swipeOffsetX) > 22 && (
                 <div
-                  className="absolute inset-0 backface-hidden rounded-2xl bg-[var(--color-surface)] border-2 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between"
+                  aria-hidden="true"
+                  className={`lg:hidden pointer-events-none absolute top-1/2 -translate-y-1/2 z-30 px-3 py-1.5 rounded-full bg-[#0a1611]/90 border border-white/25 text-white text-xs font-semibold shadow-lg flex items-center gap-1.5 ${
+                    swipeOffsetX < 0 ? 'right-3' : 'left-3'
+                  }`}
+                >
+                  {swipeOffsetX < 0 ? (
+                    <>
+                      <span>
+                        {RULE_CARDS[GUIDE_ORDER[(activeCardIndex + 1) % GUIDE_ORDER.length]].label}
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-emerald-300" />
+                    </>
+                  ) : (
+                    <>
+                      <ChevronLeft className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>
+                        {
+                          RULE_CARDS[
+                            GUIDE_ORDER[
+                              (activeCardIndex - 1 + GUIDE_ORDER.length) % GUIDE_ORDER.length
+                            ]
+                          ].label
+                        }
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Smooth horizontal swipe translation shell */}
+              <div
+                style={{
+                  transform: `translate3d(${swipeOffsetX}px, 0, 0) rotate(${(swipeOffsetX * 0.035).toFixed(2)}deg)`,
+                  opacity:
+                    swipePhase === 'exiting'
+                      ? 0
+                      : swipePhase === 'entering' && Math.abs(swipeOffsetX) > 10
+                        ? 0.2
+                        : Math.max(0.55, 1 - Math.abs(swipeOffsetX) / 420),
+                  transition: swipeTransition
+                    ? swipePhase === 'exiting'
+                      ? 'transform 190ms cubic-bezier(0.4, 0, 0.2, 1), opacity 175ms ease-out'
+                      : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease-out'
+                    : 'none',
+                }}
+                data-swipe-enter={swipeEnterFrom}
+                className="relative will-change-transform"
+              >
+                <div
+                  data-testid="flashcard-flip-card"
+                  onClick={handleFlashcardTapFlip}
+                  className="relative w-full h-[500px] sm:h-[440px] preserve-3d transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
                   style={{
-                    borderColor: activeRuleCard.borderColor,
-                    WebkitBackfaceVisibility: 'hidden',
+                    transform: flashcardFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
                   }}
                 >
-                  <div>
-                    <div
-                      className="px-6 py-4 flex items-center justify-between text-white"
-                      style={{ backgroundColor: activeRuleCard.accentColor }}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {renderGuideIcon(activeRuleCard.id, 'w-5 h-5')}
-                        <span
-                          id="rules-flashcard-title"
-                          className="font-display text-lg font-bold tracking-tight"
-                        >
-                          {activeRuleCard.label}
+                  {/* FRONT FACE: Golden Rule, Do & Don't */}
+                  <div
+                    className="absolute inset-0 backface-hidden rounded-2xl bg-[var(--color-surface)] border-2 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between"
+                    style={{
+                      borderColor: activeRuleCard.borderColor,
+                      WebkitBackfaceVisibility: 'hidden',
+                    }}
+                  >
+                    <div>
+                      <div
+                        className="px-6 py-4 flex items-center justify-between text-white"
+                        style={{ backgroundColor: activeRuleCard.accentColor }}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          {renderGuideIcon(activeRuleCard.id, 'w-5 h-5')}
+                          <span
+                            id="rules-flashcard-title"
+                            className="font-display text-lg font-bold tracking-tight"
+                          >
+                            {activeRuleCard.label}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono bg-white/18 px-2.5 py-1 rounded-md">
+                          {activeRuleCard.binBadge}
                         </span>
                       </div>
-                      <span className="text-xs font-mono bg-white/18 px-2.5 py-1 rounded-md">
-                        {activeRuleCard.binBadge}
-                      </span>
-                    </div>
 
-                    <div className="p-6 space-y-5">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-1.5">
-                          Golden Rule
-                        </p>
-                        <p className="font-display text-xl sm:text-2xl font-bold leading-snug text-[var(--color-ink)]">
-                          {activeRuleCard.goldenRule}
-                        </p>
-                      </div>
-
-                      <div className="grid sm:grid-cols-2 gap-3">
-                        <div className="rounded-xl p-3.5 bg-[#ecf6f0] border border-[#cde6d7]">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#1b6b4a] flex items-center gap-1.5 mb-1">
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Do</span>
+                      <div className="p-6 space-y-5">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-1.5">
+                            Golden Rule
                           </p>
-                          <p className="text-xs leading-relaxed text-[#1d3428]">
-                            {activeRuleCard.doRule}
+                          <p className="font-display text-xl sm:text-2xl font-bold leading-snug text-[var(--color-ink)]">
+                            {activeRuleCard.goldenRule}
                           </p>
                         </div>
-                        <div className="rounded-xl p-3.5 bg-[#fdf2f2] border border-[#edd0d2]">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#8f252a] flex items-center gap-1.5 mb-1">
-                            <X className="w-3.5 h-3.5" />
-                            <span>Avoid</span>
-                          </p>
-                          <p className="text-xs leading-relaxed text-[#3f1f21]">
-                            {activeRuleCard.dontRule}
-                          </p>
+
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div className="rounded-xl p-3.5 bg-[#ecf6f0] border border-[#cde6d7]">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1b6b4a] flex items-center gap-1.5 mb-1">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Do</span>
+                            </p>
+                            <p className="text-xs leading-relaxed text-[#1d3428]">
+                              {activeRuleCard.doRule}
+                            </p>
+                          </div>
+                          <div className="rounded-xl p-3.5 bg-[#fdf2f2] border border-[#edd0d2]">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#8f252a] flex items-center gap-1.5 mb-1">
+                              <X className="w-3.5 h-3.5" />
+                              <span>Avoid</span>
+                            </p>
+                            <p className="text-xs leading-relaxed text-[#3f1f21]">
+                              {activeRuleCard.dontRule}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)] flex items-center justify-between text-xs">
-                    <span className="text-[var(--color-ink-muted)]">
-                      Tap card to flip for prep steps
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1.5 font-semibold"
-                      style={{ color: activeRuleCard.accentColor }}
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Flip</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* BACK FACE: Prep Steps, Accepted Items & Common Mistake */}
-                <div
-                  className="absolute inset-0 backface-hidden rounded-2xl bg-[var(--color-surface)] border-2 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between"
-                  style={{
-                    transform: 'rotateY(180deg)',
-                    borderColor: activeRuleCard.borderColor,
-                    WebkitBackfaceVisibility: 'hidden',
-                  }}
-                >
-                  <div>
-                    <div
-                      className="px-6 py-4 flex items-center justify-between text-white"
-                      style={{ backgroundColor: activeRuleCard.accentColor }}
-                    >
-                      <span className="font-display text-base font-bold">
-                        {activeRuleCard.label} · Prep &amp; Examples
+                    <div className="px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)] flex items-center justify-between text-xs">
+                      <span className="text-[var(--color-ink-muted)] lg:hidden">
+                        Tap to flip · Swipe to switch bin
                       </span>
-                      <span className="text-xs font-mono bg-white/18 px-2.5 py-1 rounded-md">
-                        Back
+                      <span className="hidden lg:inline text-[var(--color-ink-muted)]">
+                        Tap card to flip for prep steps
                       </span>
-                    </div>
-
-                    <div className="p-5 sm:p-6 space-y-3.5">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-2">
-                          How to Prepare
-                        </p>
-                        <ul className="space-y-1.5 text-xs text-[var(--color-ink)] leading-relaxed">
-                          {activeRuleCard.prepSteps.map((step) => (
-                            <li key={step} className="flex items-start gap-2">
-                              <Check
-                                className="w-3.5 h-3.5 mt-0.5 shrink-0"
-                                style={{ color: activeRuleCard.accentColor }}
-                              />
-                              <span>{step}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-1.5">
-                          Accepted Items
-                        </p>
-                        <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-                          {activeRuleCard.acceptedItems.join(' · ')}
-                        </p>
-                      </div>
-
-                      <div
-                        className="rounded-xl p-3 text-xs leading-relaxed border"
-                        style={{
-                          backgroundColor: activeRuleCard.softBg,
-                          borderColor: activeRuleCard.borderColor,
-                          color: 'var(--color-ink)',
-                        }}
+                      <span
+                        className="inline-flex items-center gap-1.5 font-semibold"
+                        style={{ color: activeRuleCard.accentColor }}
                       >
-                        <strong>Watch out:</strong> {activeRuleCard.mistakeNote}
-                      </div>
+                        <RotateCw className="w-3.5 h-3.5" />
+                        <span>Flip</span>
+                      </span>
                     </div>
                   </div>
 
-                  <div className="px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)] flex items-center justify-between text-xs">
-                    <span className="text-[var(--color-ink-muted)]">
-                      Tap card to flip back
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1.5 font-semibold"
-                      style={{ color: activeRuleCard.accentColor }}
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Front</span>
-                    </span>
+                  {/* BACK FACE: Prep Steps, Accepted Items & Common Mistake */}
+                  <div
+                    className="absolute inset-0 backface-hidden rounded-2xl bg-[var(--color-surface)] border-2 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col justify-between"
+                    style={{
+                      transform: 'rotateY(180deg)',
+                      borderColor: activeRuleCard.borderColor,
+                      WebkitBackfaceVisibility: 'hidden',
+                    }}
+                  >
+                    <div>
+                      <div
+                        className="px-6 py-4 flex items-center justify-between text-white"
+                        style={{ backgroundColor: activeRuleCard.accentColor }}
+                      >
+                        <span className="font-display text-base font-bold">
+                          {activeRuleCard.label} · Prep &amp; Examples
+                        </span>
+                        <span className="text-xs font-mono bg-white/18 px-2.5 py-1 rounded-md">
+                          Back
+                        </span>
+                      </div>
+
+                      <div className="p-5 sm:p-6 space-y-3.5">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-2">
+                            How to Prepare
+                          </p>
+                          <ul className="space-y-1.5 text-xs text-[var(--color-ink)] leading-relaxed">
+                            {activeRuleCard.prepSteps.map((step) => (
+                              <li key={step} className="flex items-start gap-2">
+                                <Check
+                                  className="w-3.5 h-3.5 mt-0.5 shrink-0"
+                                  style={{ color: activeRuleCard.accentColor }}
+                                />
+                                <span>{step}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-ink-muted)] mb-1.5">
+                            Accepted Items
+                          </p>
+                          <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+                            {activeRuleCard.acceptedItems.join(' · ')}
+                          </p>
+                        </div>
+
+                        <div
+                          className="rounded-xl p-3 text-xs leading-relaxed border"
+                          style={{
+                            backgroundColor: activeRuleCard.softBg,
+                            borderColor: activeRuleCard.borderColor,
+                            color: 'var(--color-ink)',
+                          }}
+                        >
+                          <strong>Watch out:</strong> {activeRuleCard.mistakeNote}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-6 py-3.5 border-t border-[var(--color-line)] bg-[var(--color-canvas)] flex items-center justify-between text-xs">
+                      <span className="text-[var(--color-ink-muted)] lg:hidden">
+                        Tap to flip · Swipe to switch bin
+                      </span>
+                      <span className="hidden lg:inline text-[var(--color-ink-muted)]">
+                        Tap card to flip back
+                      </span>
+                      <span
+                        className="inline-flex items-center gap-1.5 font-semibold"
+                        style={{ color: activeRuleCard.accentColor }}
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                        <span>Front</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* First-Visit Interactive Gesture Walkthrough (Mobile & Tablet only) */}
+                <FlashcardGestureWalkthrough
+                  step={walkthroughStep}
+                  onSkip={skipWalkthrough}
+                />
               </div>
             </div>
 
-            {/* Bottom Flashcard Navigation */}
+            {/* Bottom Flashcard Controls: Desktop shows Prev/Next/Flip buttons; Mobile & Tablet replace them with swipe/tap + dot indicator */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div
+                data-testid="flashcard-desktop-nav"
+                className="hidden lg:flex items-center gap-2"
+              >
                 <button
                   type="button"
+                  data-testid="flashcard-prev-btn"
                   onClick={() => stepFlashcard(-1)}
                   className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/12 text-white hover:bg-white/22 transition-colors cursor-pointer"
                 >
@@ -1334,6 +1612,7 @@ export function HomePage({
                 </button>
                 <button
                   type="button"
+                  data-testid="flashcard-next-btn"
                   onClick={() => stepFlashcard(1)}
                   className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/12 text-white hover:bg-white/22 transition-colors cursor-pointer"
                 >
@@ -1346,16 +1625,33 @@ export function HomePage({
                 type="button"
                 data-testid="flashcard-flip-btn"
                 onClick={() => setFlashcardFlipped((f) => !f)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/16 text-white hover:bg-white/26 transition-colors cursor-pointer"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/16 text-white hover:bg-white/26 transition-colors cursor-pointer"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>{flashcardFlipped ? 'Show Golden Rule' : 'Flip Card'}</span>
               </button>
 
+              {/* Mobile & Tablet visual waste-stream progress dots */}
+              <div
+                aria-hidden="true"
+                className="flex lg:hidden items-center gap-2 pl-1"
+              >
+                {GUIDE_ORDER.map((id, idx) => (
+                  <span
+                    key={id}
+                    className={`h-2 rounded-full transition-all duration-300 ${
+                      idx === activeCardIndex
+                        ? 'w-6 bg-white'
+                        : 'w-2 bg-white/35'
+                    }`}
+                  />
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
-                  setFlashcardOpen(false);
+                  closeRulesFlashcard();
                   onLaunchAiLab();
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#3ba976] text-[#0b1410] hover:bg-[#4ec48d] transition-colors cursor-pointer"

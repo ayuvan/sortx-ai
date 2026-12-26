@@ -310,9 +310,117 @@
   .sortx-cta-popup,
   .sortx-cta-beam-sweep,
   .sortx-cta-beam-ring-1,
-  .sortx-cta-beam-ring-2 {
+  .sortx-cta-beam-ring-2,
+  .walkthrough-tap-hand,
+  .walkthrough-tap-ripple,
+  .walkthrough-swipe-hand,
+  .walkthrough-chevron-left,
+  .walkthrough-chevron-right {
     animation: none !important;
   }
 }
 
+/* ── Mobile/Tablet Flashcard Gesture Walkthrough (Arcade-Style Guide) ── */
+.pixel-art-cursor {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 
+@keyframes walkthroughTapHand {
+  0%, 100% {
+    transform: translate3d(5px, 11px, 0) scale(1);
+  }
+  28% {
+    transform: translate3d(0, 0, 0) scale(0.92);
+  }
+  42% {
+    transform: translate3d(-1px, 2px, 0) scale(0.87);
+  }
+  66% {
+    transform: translate3d(5px, 11px, 0) scale(1);
+  }
+}
+
+@keyframes walkthroughTapRipple {
+  0%, 24% {
+    transform: scale(0.42);
+    opacity: 0;
+  }
+  34% {
+    transform: scale(0.75);
+    opacity: 0.92;
+  }
+  72% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes walkthroughSwipeHand {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  18% {
+    transform: translate3d(-58px, 0, 0) rotate(-7deg);
+  }
+  38% {
+    transform: translate3d(-58px, 0, 0) rotate(-7deg);
+  }
+  68% {
+    transform: translate3d(58px, 0, 0) rotate(8deg);
+  }
+  84% {
+    transform: translate3d(58px, 0, 0) rotate(8deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes walkthroughChevronLeft {
+  0%, 100% {
+    transform: translateX(0);
+    opacity: 0.45;
+  }
+  35% {
+    transform: translateX(-8px);
+    opacity: 1;
+  }
+}
+
+@keyframes walkthroughChevronRight {
+  0%, 100% {
+    transform: translateX(0);
+    opacity: 0.45;
+  }
+  70% {
+    transform: translateX(8px);
+    opacity: 1;
+  }
+}
+
+.walkthrough-tap-hand {
+  transform-origin: 33% 23%;
+  animation: walkthroughTapHand 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.walkthrough-tap-ripple {
+  animation: walkthroughTapRipple 1.45s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.walkthrough-swipe-hand {
+  transform-origin: 33% 23%;
+  animation: walkthroughSwipeHand 2.2s cubic-bezier(0.32, 0, 0.24, 1) infinite;
+}
+
+.walkthrough-chevron-left {
+  animation: walkthroughChevronLeft 2.2s ease-in-out infinite;
+}
+
+.walkthrough-chevron-right {
+  animation: walkthroughChevronRight 2.2s ease-in-out infinite;
+}
