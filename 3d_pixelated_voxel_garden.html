@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Pixelated Voxel Garden</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet">
+   
+    <!-- Three.js and OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #87CEEB;
+            font-family: 'Inter', sans-serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .pixel-font {
+            font-family: 'Silkscreen', cursive;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.12);
+        }
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            transition: all 0.2s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.95);
+            transform: translateY(-1px);
+        }
+        .glass-btn.active {
+            background: #2f7d32;
+            color: white;
+            border-color: #2f7d32;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Minimal Title Badge (Top Left) -->
+    <div class="fixed top-4 left-4 z-10 pointer-events-none select-none">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
+            <div class="w-3 h-3 rounded-sm bg-emerald-500 shadow-sm animate-pulse"></div>
+            <div>
+                <h1 class="pixel-font text-sm sm:text-base text-slate-800 leading-none tracking-tight">VOXEL GARDEN</h1>
+                <p class="text-[11px] text-slate-600 mt-0.5 font-medium">Live 3D Scene &bull; Drag to look around</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Minimal Floating Control UI (Bottom Right) -->
+    <div class="fixed bottom-4 right-4 z-10 flex flex-col items-end gap-2">
+        <div id="controls-panel" class="glass-panel rounded-2xl p-2 flex flex-wrap sm:flex-nowrap items-center gap-1.5 max-w-[92vw]">
+           
+            <!-- Play/Pause Camera Drift -->
+            <button id="btn-drift" class="glass-btn active rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer" title="Pause or resume automatic camera movement">
+                <svg id="icon-pause" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16" rx="1"/>
+                    <rect x="14" y="4" width="4" height="16" rx="1"/>
+                </svg>
+                <svg id="icon-play" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span id="label-drift">Drift: On</span>
+            </button>
+
+            <!-- View Mode Toggle -->
+            <button id="btn-mode" class="glass-btn rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer" title="Switch between First-Person Walk and Free Orbit">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span id="label-mode">Walk View</span>
+            </button>
+
+            <!-- Wind Speed Toggle -->
+            <button id="btn-wind" class="glass-btn rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer" title="Cycle grass & pollen wind speed">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+                    <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+                    <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+                </svg>
+                <span id="label-wind">Wind: Breeze</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. PROCEDURAL PIXELATED TEXTURE GENERATOR (NearestFilter for Voxel Look)
+        // =========================================================================
+        function createPixelTexture(drawFn, size = 16, repeatX = 1, repeatY = 1) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            drawFn(ctx, size);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestMipmapLinearFilter;
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(repeatX, repeatY);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        // Seeded pseudo-random for consistent pixel art textures
+        function hash2D(x, y, seed = 1) {
+            const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+            return n - Math.floor(n);
+        }
+
+        // White/Light-Gray Marble Stone Block Texture
+        const stoneTex = createPixelTexture((ctx, s) => {
+            ctx.fillStyle = '#e5e9ee';
+            ctx.fillRect(0, 0, s, s);
+            for (let y = 0; y < s; y++) {
+                for (let x = 0; x < s; x++) {
+                    const r = hash2D(x, y, 10);
+                    if (r < 0.25) ctx.fillStyle = '#d3dae2';
+                    else if (r < 0.45) ctx.fillStyle = '#f2f5f8';
+                    else if (r < 0.65) ctx.fillStyle = '#dde3ea';
+                    else ctx.fillStyle = '#e9edf2';
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+            // Subtle bevel border
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.fillRect(0, 0, s, 1);
+            ctx.fillRect(0, 0, 1, s);
+            ctx.fillStyle = 'rgba(130,145,160,0.45)';
+            ctx.fillRect(0, s - 1, s, 1);
+            ctx.fillRect(s - 1, 0, 1, s);
+            // Brick seam across middle
+            ctx.fillStyle = 'rgba(150,162,175,0.35)';
+            ctx.fillRect(0, Math.floor(s / 2), s, 1);
+            ctx.fillRect(Math.floor(s / 2), 0, 1, Math.floor(s / 2));
+        }, 16);
+
+        // Paved Walkway Stone Texture (brighter, cleaner)
+        const pathTex = createPixelTexture((ctx, s) => {
+            ctx.fillStyle = '#eef2f6';
+            ctx.fillRect(0, 0, s, s);
+            for (let y = 0; y < s; y++) {
+                for (let x = 0; x < s; x++) {
+                    const r = hash2D(x, y, 22);
+                    if (r < 0.2) ctx.fillStyle = '#dce3ea';
+                    else if (r < 0.45) ctx.fillStyle = '#f8fafc';
+                    else ctx.fillStyle = '#e6ecf2';
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+            ctx.fillStyle = 'rgba(120,135,150,0.35)';
+            ctx.fillRect(0, s - 1, s, 1);
+            ctx.fillRect(s - 1, 0, 1, s);
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.fillRect(0, 0, s, 1);
+            ctx.fillRect(0, 0, 1, s);
+        }, 16);
+
+        // Lush Green Voxel Foliage Texture (with alpha cutouts for airy pixel look)
+        const leafTex = createPixelTexture((ctx, s) => {
+            const greens = ['#3a6e1f', '#4e8f26', '#65a82e', '#7ec23b', '#2d5717'];
+            for (let y = 0; y < s; y++) {
+                for (let x = 0; x < s; x++) {
+                    const r = hash2D(x, y, 33);
+                    if (r > 0.14) { // 14% transparent holes for voxel leaf depth
+                        const g = greens[Math.floor(hash2D(x, y, 44) * greens.length)];
+                        ctx.fillStyle = g;
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            }
+        }, 16);
+
+        // Hanging Vine Texture (vertical leafy tendrils)
+        const vineTex = createPixelTexture((ctx, s) => {
+            ctx.clearRect(0, 0, s, s);
+            const greens = ['#3a731c', '#539926', '#6db832', '#2b5913'];
+            for (let x = 1; x < s - 1; x += 2) {
+                let len = Math.floor(s * (0.55 + hash2D(x, 0, 55) * 0.45));
+                for (let y = 0; y < len; y++) {
+                    if (hash2D(x, y, 66) > 0.22) {
+                        ctx.fillStyle = greens[Math.floor(hash2D(x, y, 77) * greens.length)];
+                        ctx.fillRect(x, y, 2, 1);
+                    }
+                }
+            }
+        }, 16);
+
+        // Rich Grass Ground Texture (underneath the instanced grass blades)
+        const groundTex = createPixelTexture((ctx, s) => {
+            const greens = ['#59a828', '#4d9622', '#66b830', '#488c1e'];
+            for (let y = 0; y < s; y++) {
+                for (let x = 0; x < s; x++) {
+                    ctx.fillStyle = greens[Math.floor(hash2D(x, y, 88) * greens.length)];
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+        }, 16, 48, 48);
+
+        // =========================================================================
+        // 2. SCENE, CAMERA, RENDERER & SKY SETUP
+        // =========================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0xd8f0ff, 0.0115);
+
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 220);
+        camera.position.set(0, 2.5, 22);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI * 0.49;
+        controls.minDistance = 2;
+        controls.maxDistance = 55;
+        controls.target.set(0, 2.4, -10);
+        controls.update();
+
+        // Sky Dome (Bright Blue-to-White Daytime Gradient)
+        const skyGeo = new THREE.SphereGeometry(180, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            uniforms: {
+                topColor: { value: new THREE.Color(0x3a92eb) },
+                midColor: { value: new THREE.Color(0x88ccff) },
+                bottomColor: { value: new THREE.Color(0xeaf7ff) }
+            },
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 midColor;
+                uniform vec3 bottomColor;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition).y;
+                    vec3 col = mix(bottomColor, midColor, smoothstep(-0.05, 0.25, h));
+                    col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        // =========================================================================
+        // 3. LIGHTING (Warm Sunlight + Hemisphere Fill + Soft Shadows)
+        // =========================================================================
+        const hemiLight = new THREE.HemisphereLight(0xcceeff, 0x5da832, 0.85);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff5db, 1.35);
+        sunLight.position.set(28, 42, 18);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 5;
+        sunLight.shadow.camera.far = 120;
+        const d = 42;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        // =========================================================================
+        // 4. SHARED VOXEL MATERIALS & GEOMETRIES
+        // =========================================================================
+        const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
+        const stoneMat = new THREE.MeshStandardMaterial({
+            map: stoneTex,
+            roughness: 0.78,
+            metalness: 0.05
+        });
+
+        const pathMat = new THREE.MeshStandardMaterial({
+            map: pathTex,
+            roughness: 0.7,
+            metalness: 0.04
+        });
+
+        const leafMat = new THREE.MeshStandardMaterial({
+            map: leafTex,
+            alphaTest: 0.3,
+            side: THREE.DoubleSide,
+            roughness: 0.85
+        });
+
+        const leafSolidMat = new THREE.MeshStandardMaterial({
+            map: leafTex,
+            color: 0xdff5c6,
+            roughness: 0.85
+        });
+
+        const vineMat = new THREE.MeshStandardMaterial({
+            map: vineTex,
+            alphaTest: 0.25,
+            side: THREE.DoubleSide,
+            roughness: 0.9
+        });
+
+        // Ground Plane
+        const groundGeo = new THREE.PlaneGeometry(240, 240);
+        const groundMat = new THREE.MeshStandardMaterial({
+            map: groundTex,
+            roughness: 0.95
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // =========================================================================
+        // 5. CENTRAL VOXEL PERGOLA WALKWAY & PAVED PATH
+        // =========================================================================
+        const pergolaGroup = new THREE.Group();
+        scene.add(pergolaGroup);
+
+        // Collect voxel positions for InstancedMesh (super fast rendering!)
+        const stoneMatrices = [];
+        const pathMatrices = [];
+        const leafMatrices = [];
+        const dummy = new THREE.Object3D();
+
+        function addBlock(arr, x, y, z, sx = 1, sy = 1, sz = 1) {
+            dummy.position.set(x, y, z);
+            dummy.scale.set(sx, sy, sz);
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
+            arr.push(dummy.matrix.clone());
+        }
+
+        // Straight paved stone pathway down the center (x: -2 to 2, z: -48 to 34)
+        for (let z = -48; z <= 34; z += 1) {
+            for (let x = -2; x <= 2; x += 1) {
+                addBlock(pathMatrices, x, 0.04, z, 0.99, 0.14, 0.99);
+            }
+            // Subtle stone curb border
+            addBlock(stoneMatrices, -2.65, 0.12, z, 0.35, 0.24, 1);
+            addBlock(stoneMatrices, 2.65, 0.12, z, 0.35, 0.24, 1);
+        }
+
+        // Symmetrical white stone pergola arches every 8 units
+        const archZPositions = [-40, -32, -24, -16, -8, 0, 8, 16, 24];
+        const hangingBaskets = []; // store for gentle sway animation
+
+        archZPositions.forEach((az, idx) => {
+            // Left & Right Columns (x = -5 and x = 5, height = 7)
+            for (let y = 0.5; y <= 6.5; y += 1) {
+                addBlock(stoneMatrices, -5, y, az);
+                addBlock(stoneMatrices, 5, y, az);
+            }
+            // Column Base Plinths
+            addBlock(stoneMatrices, -5, 0.5, az, 1.4, 1, 1.4);
+            addBlock(stoneMatrices, 5, 0.5, az, 1.4, 1, 1.4);
+
+            // Stepped Voxel Arch Overhead
+            addBlock(stoneMatrices, -4, 7.5, az);
+            addBlock(stoneMatrices, 4, 7.5, az);
+            addBlock(stoneMatrices, -3, 8.5, az);
+            addBlock(stoneMatrices, 3, 8.5, az);
+            addBlock(stoneMatrices, -2, 9.2, az);
+            addBlock(stoneMatrices, 2, 9.2, az);
+            addBlock(stoneMatrices, -1, 9.5, az);
+            addBlock(stoneMatrices, 0, 9.5, az);
+            addBlock(stoneMatrices, 1, 9.5, az);
+
+            // Draped Lush Green Voxel Leaves around Columns & Arch
+            for (let y = 1; y <= 6; y++) {
+                if (hash2D(idx, y, 1) > 0.25) addBlock(leafMatrices, -5 + (hash2D(idx, y, 2) > 0.5 ? 0.65 : -0.65), y, az + (hash2D(idx, y, 3) - 0.5) * 0.6, 0.7, 0.9, 0.7);
+                if (hash2D(idx, y, 4) > 0.25) addBlock(leafMatrices, 5 + (hash2D(idx, y, 5) > 0.5 ? 0.65 : -0.65), y, az + (hash2D(idx, y, 6) - 0.5) * 0.6, 0.7, 0.9, 0.7);
+            }
+            // Leafy clusters on top of arch
+            [-4, -3, -2, 0, 2, 3, 4].forEach((lx) => {
+                if (hash2D(idx, lx, 12) > 0.2) {
+                    const ly = Math.abs(lx) === 4 ? 8.3 : Math.abs(lx) === 3 ? 9.3 : 10.1;
+                    addBlock(leafMatrices, lx, ly, az, 1.05, 0.85, 1.05);
+                }
+            });
+
+            // Hanging Leafy Baskets on either side of the arch
+            if (idx % 1 === 0) {
+                [-3.4, 3.4].forEach((bx, side) => {
+                    const basketPivot = new THREE.Group();
+                    basketPivot.position.set(bx, 7.2, az);
+
+                    // Thin hanging vine chain
+                    const chain = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.12, 2.2, 0.12),
+                        leafSolidMat
+                    );
+                    chain.position.y = -1.1;
+                    basketPivot.add(chain);
+
+                    // Voxel leafy basket cube
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.15), leafMat);
+                    b1.position.y = -2.4;
+                    b1.castShadow = true;
+                    basketPivot.add(b1);
+
+                    // Tiny flower accent on basket
+                    const accentColor = [0xff5b7f, 0xffd93d, 0xb366ff][Math.floor(hash2D(idx, side, 99) * 3)];
+                    const flowerAccent = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.28, 0.28, 0.28),
+                        new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.6 })
+                    );
+                    flowerAccent.position.set(0.4, -2.1, 0.45);
+                    basketPivot.add(flowerAccent);
+
+                    pergolaGroup.add(basketPivot);
+                    hangingBaskets.push({ pivot: basketPivot, phase: idx * 1.1 + side * 2.0 });
+                });
+            }
+
+            // Hanging vine strips draped down from overhead arch
+            [-2.2, -1.0, 1.0, 2.2].forEach((vx, vi) => {
+                if (hash2D(idx, vi, 30) > 0.35) {
+                    const vLen = 1.6 + hash2D(idx, vi, 31) * 1.8;
+                    const vineGeo = new THREE.PlaneGeometry(0.9, vLen);
+                    const vineMesh = new THREE.Mesh(vineGeo, vineMat);
+                    vineMesh.position.set(vx, 8.8 - vLen / 2, az + 0.55);
+                    pergolaGroup.add(vineMesh);
+                }
+            });
+        });
+
+        // Longitudinal Roof Lattice Beams connecting all arches
+        for (let z = -42; z <= 26; z += 1) {
+            addBlock(stoneMatrices, -5, 7.0, z, 0.6, 0.6, 1.0);
+            addBlock(stoneMatrices, 5, 7.0, z, 0.6, 0.6, 1.0);
+            if (z % 2 === 0) {
+                addBlock(stoneMatrices, -2.5, 9.6, z, 0.45, 0.45, 1.0);
+                addBlock(stoneMatrices, 2.5, 9.6, z, 0.45, 0.45, 1.0);
+            }
+            // Random leafy overhang along the side beams
+            if (hash2D(z, 1, 51) > 0.45) {
+                addBlock(leafMatrices, -5, 7.6, z, 0.9, 0.7, 0.9);
+            }
+            if (hash2D(z, 2, 52) > 0.45) {
+                addBlock(leafMatrices, 5, 7.6, z, 0.9, 0.7, 0.9);
+            }
+            if (hash2D(z, 3, 53) > 0.72) {
+                addBlock(leafMatrices, (hash2D(z, 4, 54) - 0.5) * 4, 9.9, z, 1.2, 0.6, 1.2);
+            }
+        }
+
+        // Convert collected matrices into fast InstancedMeshes
+        function buildInstanced(geo, mat, matrices, castShadow = true, receiveShadow = true) {
+            const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
+            matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = receiveShadow;
+            pergolaGroup.add(mesh);
+            return mesh;
+        }
+
+        buildInstanced(unitBox, stoneMat, stoneMatrices, true, true);
+        buildInstanced(unitBox, pathMat, pathMatrices, false, true);
+        buildInstanced(unitBox, leafMat, leafMatrices, true, true);
+
+        // =========================================================================
+        // 6. COLORFUL VOXEL FLOWER BEDS (Lining both sides of walkway)
+        // =========================================================================
+        const flowerColors = [0xff3b3b, 0xffd926, 0xff7b24, 0xff66b2, 0xa855f7, 0xffffff];
+        const stemGeo = new THREE.BoxGeometry(0.12, 0.55, 0.12);
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f8f29, roughness: 0.85 });
+        const headGeo = new THREE.BoxGeometry(0.36, 0.32, 0.36);
+
+        const stemMatrices = [];
+        const headMatrices = [];
+        const headColorList = [];
+
+        for (let z = -44; z <= 30; z += 0.75) {
+            // Left and right beds between curb (2.8) and columns (4.6)
+            [-1, 1].forEach((side) => {
+                const count = 2 + Math.floor(Math.random() * 2);
+                for (let c = 0; c < count; c++) {
+                    const fx = side * (3.0 + Math.random() * 1.8);
+                    const fz = z + (Math.random() - 0.5) * 0.6;
+                    const fh = 0.45 + Math.random() * 0.45;
+
+                    dummy.position.set(fx, fh / 2, fz);
+                    dummy.scale.set(1, fh / 0.55, 1);
+                    dummy.rotation.set(0, Math.random() * 0.4, 0);
+                    dummy.updateMatrix();
+                    stemMatrices.push(dummy.matrix.clone());
+
+                    dummy.position.set(fx, fh + 0.1, fz);
+                    const hs = 0.85 + Math.random() * 0.45;
+                    dummy.scale.set(hs, hs, hs);
+                    dummy.rotation.set(0, Math.random() * Math.PI, 0);
+                    dummy.updateMatrix();
+                    headMatrices.push(dummy.matrix.clone());
+                    headColorList.push(flowerColors[Math.floor(Math.random() * flowerColors.length)]);
+                }
+            });
+        }
+
+        buildInstanced(stemGeo, stemMat, stemMatrices, false, true);
+
+        const headMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+        const headInstanced = new THREE.InstancedMesh(headGeo, headMat, headMatrices.length);
+        const colorTemp = new THREE.Color();
+        headMatrices.forEach((m, i) => {
+            headInstanced.setMatrixAt(i, m);
+            colorTemp.setHex(headColorList[i]);
+            headInstanced.setColorAt(i, colorTemp);
+        });
+        headInstanced.instanceMatrix.needsUpdate = true;
+        if (headInstanced.instanceColor) headInstanced.instanceColor.needsUpdate = true;
+        headInstanced.castShadow = true;
+        scene.add(headInstanced);
+
+        // =========================================================================
+        // 7. LUSH ANIMATED GRASS FIELD (Custom Shader Wind Sway + Scattered Flowers)
+        // =========================================================================
+        const grassCount = 16000;
+        // Tapered stylized grass blade geometry
+        const bladeGeo = new THREE.ConeGeometry(0.11, 0.85, 3);
+        bladeGeo.translate(0, 0.425, 0);
+
+        const grassUniforms = {
+            uTime: { value: 0 },
+            uWindStrength: { value: 1.0 }
+        };
+
+        const grassMat = new THREE.ShaderMaterial({
+            uniforms: grassUniforms,
+            side: THREE.DoubleSide,
+            vertexShader: `
+                uniform float uTime;
+                uniform float uWindStrength;
+                varying float vHeight;
+                varying vec3 vColor;
+                void main() {
+                    vHeight = clamp(position.y / 0.85, 0.0, 1.0);
+                    vColor = instanceColor;
+                    vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+                    float wave = sin(uTime * 2.2 + worldPos.x * 0.25 + worldPos.z * 0.22) * 0.16;
+                    float micro = cos(uTime * 3.8 + worldPos.x * 0.7 - worldPos.z * 0.6) * 0.06;
+                    worldPos.x += (wave + micro) * vHeight * vHeight * uWindStrength;
+                    worldPos.z += (wave * 0.5) * vHeight * vHeight * uWindStrength;
+                    gl_Position = projectionMatrix * viewMatrix * worldPos;
+                }
+            `,
+            fragmentShader: `
+                varying float vHeight;
+                varying vec3 vColor;
+                void main() {
+                    vec3 baseCol = vColor * 0.68;
+                    vec3 tipCol = vColor * 1.25;
+                    vec3 finalCol = mix(baseCol, tipCol, vHeight);
+                    gl_FragColor = vec4(finalCol, 1.0);
+                }
+            `
+        });
+
+        const grassMesh = new THREE.InstancedMesh(bladeGeo, grassMat, grassCount);
+        const grassPalette = [0x45a31c, 0x56b823, 0x67cc2b, 0x3f9119, 0x73d431];
+        let gIdx = 0;
+
+        for (let i = 0; i < grassCount; i++) {
+            const gx = (Math.random() - 0.5) * 110;
+            const gz = (Math.random() - 0.5) * 110 - 8;
+            // Keep clear of central paved path (-2.8 to 2.8)
+            if (Math.abs(gx) < 2.85 && gz > -48 && gz < 34) continue;
+
+            const scaleY = 0.7 + Math.random() * 1.1;
+            const scaleXZ = 0.8 + Math.random() * 0.7;
+            dummy.position.set(gx, 0, gz);
+            dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+            dummy.scale.set(scaleXZ, scaleY, scaleXZ);
+            dummy.updateMatrix();
+            grassMesh.setMatrixAt(gIdx, dummy.matrix);
+
+            colorTemp.setHex(grassPalette[Math.floor(Math.random() * grassPalette.length)]);
+            grassMesh.setColorAt(gIdx, colorTemp);
+            gIdx++;
+        }
+        grassMesh.count = gIdx;
+        grassMesh.instanceMatrix.needsUpdate = true;
+        if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
+        scene.add(grassMesh);
+
+        // Tiny scattered purple & yellow flowers dotted in the grass field
+        const wildFlowerGeo = new THREE.BoxGeometry(0.18, 0.14, 0.18);
+        const wildFlowerMat = new THREE.MeshBasicMaterial();
+        const wildFlowerCount = 650;
+        const wildFlowers = new THREE.InstancedMesh(wildFlowerGeo, wildFlowerMat, wildFlowerCount);
+        const wildPalette = [0x9c4dff, 0xb86bff, 0xffea38, 0xffc824];
+        let wfIdx = 0;
+
+        for (let i = 0; i < wildFlowerCount; i++) {
+            const wx = (Math.random() - 0.5) * 85;
+            const wz = (Math.random() - 0.5) * 85 - 8;
+            if (Math.abs(wx) < 3.2 && wz > -48 && wz < 34) continue;
+
+            dummy.position.set(wx, 0.25 + Math.random() * 0.18, wz);
+            dummy.rotation.set(0, Math.random() * Math.PI, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            wildFlowers.setMatrixAt(wfIdx, dummy.matrix);
+
+            colorTemp.setHex(wildPalette[Math.floor(Math.random() * wildPalette.length)]);
+            wildFlowers.setColorAt(wfIdx, colorTemp);
+            wfIdx++;
+        }
+        wildFlowers.count = wfIdx;
+        wildFlowers.instanceMatrix.needsUpdate = true;
+        if (wildFlowers.instanceColor) wildFlowers.instanceColor.needsUpdate = true;
+        scene.add(wildFlowers);
+
+        // =========================================================================
+        // 8. VOXEL CLOUDS & FLOATING POLLEN PARTICLES
+        // =========================================================================
+        const cloudGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.9,
+            transparent: true,
+            opacity: 0.92
+        });
+
+        for (let c = 0; c < 14; c++) {
+            const cluster = new THREE.Group();
+            const puffs = 3 + Math.floor(Math.random() * 4);
+            for (let p = 0; p < puffs; p++) {
+                const puff = new THREE.Mesh(
+                    new THREE.BoxGeometry(5 + Math.random() * 5, 2 + Math.random() * 1.5, 4 + Math.random() * 4),
+                    cloudMat
+                );
+                puff.position.set((p - puffs / 2) * 3.5, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.5);
+                cluster.add(puff);
+            }
+            cluster.position.set(
+                (Math.random() - 0.5) * 140,
+                26 + Math.random() * 16,
+                (Math.random() - 0.5) * 140 - 10
+            );
+            cloudGroup.add(cluster);
+        }
+        scene.add(cloudGroup);
+
+        // Floating Golden Pollen / Sunbeam Dust
+        const pollenCount = 320;
+        const pollenGeo = new THREE.BufferGeometry();
+        const pollenPos = new Float32Array(pollenCount * 3);
+        for (let i = 0; i < pollenCount; i++) {
+            pollenPos[i * 3] = (Math.random() - 0.5) * 44;
+            pollenPos[i * 3 + 1] = 0.5 + Math.random() * 12;
+            pollenPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+        }
+        pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+        const pollenMat = new THREE.PointsMaterial({
+            color: 0xfff8b5,
+            size: 0.14,
+            transparent: true,
+            opacity: 0.85
+        });
+        const pollenSystem = new THREE.Points(pollenGeo, pollenMat);
+        scene.add(pollenSystem);
+
+        // =========================================================================
+        // 9. INTERACTIVE UI STATE & CONTROLS
+        // =========================================================================
+        let isDrifting = true;
+        let viewMode = 'walk'; // 'walk' or 'orbit'
+        const windLevels = [
+            { label: 'Calm', value: 0.35 },
+            { label: 'Breeze', value: 1.0 },
+            { label: 'Gusty', value: 2.1 }
+        ];
+        let windIdx = 1;
+
+        const btnDrift = document.getElementById('btn-drift');
+        const labelDrift = document.getElementById('label-drift');
+        const iconPause = document.getElementById('icon-pause');
+        const iconPlay = document.getElementById('icon-play');
+        const btnMode = document.getElementById('btn-mode');
+        const labelMode = document.getElementById('label-mode');
+        const btnWind = document.getElementById('btn-wind');
+        const labelWind = document.getElementById('label-wind');
+
+        btnDrift.addEventListener('click', () => {
+            isDrifting = !isDrifting;
+            btnDrift.classList.toggle('active', isDrifting);
+            labelDrift.textContent = isDrifting ? 'Drift: On' : 'Drift: Off';
+            iconPause.classList.toggle('hidden', !isDrifting);
+            iconPlay.classList.toggle('hidden', isDrifting);
+        });
+
+        btnMode.addEventListener('click', () => {
+            if (viewMode === 'walk') {
+                viewMode = 'orbit';
+                labelMode.textContent = 'Orbit View';
+                btnMode.classList.add('active');
+                camera.position.set(16, 13, 22);
+                controls.target.set(0, 3, -6);
+            } else {
+                viewMode = 'walk';
+                labelMode.textContent = 'Walk View';
+                btnMode.classList.remove('active');
+                camera.position.set(0, 2.5, 22);
+                controls.target.set(0, 2.4, -10);
+            }
+            controls.update();
+        });
+
+        btnWind.addEventListener('click', () => {
+            windIdx = (windIdx + 1) % windLevels.length;
+            const current = windLevels[windIdx];
+            grassUniforms.uWindStrength.value = current.value;
+            labelWind.textContent = `Wind: ${current.label}`;
+        });
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // 10. ANIMATION LOOP
+        // =========================================================================
+        const clock = new THREE.Clock();
+        let driftTime = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+            const windVal = windLevels[windIdx].value;
+
+            // Update grass wind shader
+            grassUniforms.uTime.value = elapsed;
+
+            // Gently sway hanging baskets
+            hangingBaskets.forEach((b) => {
+                b.pivot.rotation.z = Math.sin(elapsed * 1.4 + b.phase) * 0.045 * windVal;
+                b.pivot.rotation.x = Math.cos(elapsed * 1.1 + b.phase) * 0.025 * windVal;
+            });
+
+            // Slowly drift voxel clouds overhead
+            cloudGroup.children.forEach((cloud, i) => {
+                cloud.position.x += (0.4 + (i % 3) * 0.15) * delta * windVal;
+                if (cloud.position.x > 75) cloud.position.x = -75;
+            });
+
+            // Animate floating pollen particles
+            const pArr = pollenGeo.attributes.position.array;
+            for (let i = 0; i < pollenCount; i++) {
+                pArr[i * 3] += Math.sin(elapsed + i) * 0.004 * windVal;
+                pArr[i * 3 + 1] += 0.006 * (0.6 + (i % 5) * 0.15);
+                if (pArr[i * 3 + 1] > 12) pArr[i * 3 + 1] = 0.5;
+            }
+            pollenGeo.attributes.position.needsUpdate = true;
+
+            // Smooth automatic cinematic camera drift
+            if (isDrifting) {
+                driftTime += delta;
+                if (viewMode === 'walk') {
+                    // Gently glide back and forth along the pergola walkway
+                    const zPos = 22 - ((driftTime * 1.8) % 44);
+                    camera.position.z = zPos;
+                    camera.position.x = Math.sin(driftTime * 0.55) * 0.45;
+                    camera.position.y = 2.45 + Math.sin(driftTime * 1.1) * 0.12;
+                    controls.target.set(
+                        Math.sin(driftTime * 0.4) * 0.8,
+                        2.3 + Math.cos(driftTime * 0.7) * 0.15,
+                        zPos - 14
+                    );
+                } else {
+                    // Slow cinematic orbit around the pergola garden
+                    const angle = driftTime * 0.12;
+                    const radius = 28;
+                    camera.position.x = Math.sin(angle) * radius;
+                    camera.position.z = Math.cos(angle) * radius - 6;
+                    camera.position.y = 12 + Math.sin(driftTime * 0.3) * 1.5;
+                    controls.target.set(0, 3, -6);
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+</html>
