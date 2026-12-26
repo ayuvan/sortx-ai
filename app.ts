@@ -104,15 +104,19 @@ function createRateLimiter(max: number) {
   };
 }
 
+// Without this rule the AI gave even random letters a bin.
+const NOT_SURE_RULE =
+  'If the text is not a real waste item, is random letters or a greeting, or you do not know what it is, answer "not_sure". Never guess.';
+
 const CLASSIFICATION_SCHEMA = {
   type: 'object',
   properties: {
     itemName: { type: 'string', description: 'Clean display name for the waste item.' },
     category: {
       type: 'string',
-      enum: ['dry', 'wet', 'sanitary', 'special'],
+      enum: ['dry', 'wet', 'sanitary', 'special', 'not_sure'],
       description:
-        'Strictly one of: "wet" (Green: food & biodegradable), "dry" (Blue: clean paper, plastic, metal, glass recyclables), "sanitary" (Red: diapers, sanitary napkins, hygiene waste), or "special" (Black: batteries, bulbs, tube lights, e-waste, expired medicines, chemicals, paint, syringes).',
+        '"not_sure" if this is not a real, known waste item. Otherwise one of: "wet" (Green: food & biodegradable), "dry" (Blue: clean paper, plastic, metal, glass recyclables), "sanitary" (Red: diapers, sanitary napkins, hygiene waste), or "special" (Black: batteries, bulbs, tube lights, e-waste, expired medicines, chemicals, paint, syringes).',
     },
     stream: {
       type: 'string',
@@ -514,7 +518,7 @@ export function createApp(db: Database) {
         model: AI_MODEL,
         input: `Classify this waste item for a four-bin segregation system (wet/Green, dry/Blue, sanitary/Red, special/Black): "${rawItem}". Estimate realistic single-item weight and recycling/composting/disposal impact metrics.`,
         system_instruction:
-          'You are SORTX, an environmental materials-recovery engineer. Classify waste items accurately into one of four bins: "dry" (Blue: clean paper, cardboard, plastic, metal, glass, dry packaging), "wet" (Green: food scraps, peels, coffee/tea waste, shells, bread, garden leaves), "sanitary" (Red: wrapped diapers, sanitary napkins, used hygiene wipes), or "special" (Black: batteries, tube lights, CFL bulbs, e-waste, chargers, expired medicines, paint/chemicals, syringes). Provide realistic, grounded per-item estimates and concise actionable preparation tips. Return strictly valid JSON matching the requested schema.',
+          'You are SORTX, an environmental materials-recovery engineer. Classify waste items accurately into one of four bins: "dry" (Blue: clean paper, cardboard, plastic, metal, glass, dry packaging), "wet" (Green: food scraps, peels, coffee/tea waste, shells, bread, garden leaves), "sanitary" (Red: wrapped diapers, sanitary napkins, used hygiene wipes), or "special" (Black: batteries, tube lights, CFL bulbs, e-waste, chargers, expired medicines, paint/chemicals, syringes). Provide realistic, grounded per-item estimates and concise actionable preparation tips. Return strictly valid JSON matching the requested schema. ' + NOT_SURE_RULE,
         generation_config: {
           thinking_level: 'minimal',
         },
@@ -537,7 +541,7 @@ export function createApp(db: Database) {
       const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const item = normalizeAiItem(parsed, rawItem, id);
       if (!item) {
-        sendApiError(res, 502, 'AI_NO_BIN', 'The AI could not choose a bin for this item. Please report it instead.');
+        sendApiError(res, 502, 'AI_NO_BIN', 'The AI is not sure what this is, so it did not choose a bin. Check the spelling, or report the item.');
         return;
       }
       res.json({ item });
@@ -577,7 +581,7 @@ export function createApp(db: Database) {
         model: AI_MODEL,
         input: `Classify each waste item below for a four-bin segregation system (wet/Green, dry/Blue, sanitary/Red, special/Black). Return an array with exactly ${cleanedItems.length} objects in the same order:\n${cleanedItems.map((name, i) => `${i + 1}. ${name}`).join('\n')}`,
         system_instruction:
-          'You are SORTX, an environmental materials-recovery engineer. Classify every item into "dry" (Blue), "wet" (Green), "sanitary" (Red), or "special" (Black). Return strictly valid JSON array matching the schema.',
+          'You are SORTX, an environmental materials-recovery engineer. Classify every item into "dry" (Blue), "wet" (Green), "sanitary" (Red), or "special" (Black). Return strictly valid JSON array matching the schema. ' + NOT_SURE_RULE,
         generation_config: {
           thinking_level: 'minimal',
         },

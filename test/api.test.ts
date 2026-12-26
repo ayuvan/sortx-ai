@@ -262,11 +262,14 @@ test('the AI is never asked about something unidentified', async () => {
   const { body } = await search('blue powder');
   assert.equal(isUnidentified(body.item.name), true);
   assert.equal(isUnidentified('coconut shell'), false);
+  // A misspelling must not get around the rule.
+  assert.equal((await search('unlabeld plastic bottle')).body.status, 'unknown');
+  assertError(await post('/api/classify', { item: 'unkown liquid' }), 400);
 });
 
 test('the AI may choose any of our bins, but the code never chooses for it', () => {
   assert.equal(normalizeAiItem({ category: 'special' }, 'old toy', '1')?.category, 'special');
-  assert.equal(normalizeAiItem({ category: 'not sure' }, 'old toy', '1'), null);
+  assert.equal(normalizeAiItem({ category: 'not_sure' }, 'old toy', '1'), null);
   assert.equal(normalizeAiItem({}, 'old toy', '1'), null);
 });
 
@@ -312,4 +315,22 @@ test('a slow AI request is given up, and a quick one is returned', async () => {
   const neverFinishes = new Promise(() => {});
   await assert.rejects(withTimeLimit(neverFinishes, 20), /Took too long/);
   assert.equal(await withTimeLimit(Promise.resolve('dry'), 1000), 'dry');
+});
+
+test('a typo gives suggestions, never a bin', async () => {
+  const typos = { newspapr: 'newspaper', bateri: 'used-battery', nwespaper: 'newspaper', dipaer: 'used-diaper' };
+  for (const [typed, id] of Object.entries(typos)) {
+    const { body } = await search(typed);
+    assert.equal(body.status, 'choose', typed);
+    assert.ok(body.matches.some((match: { id: string }) => match.id === id), typed);
+  }
+  // The battery must not be lost behind the box.
+  const { body } = await search('bateri box');
+  assert.ok(body.matches.some((match: { id: string }) => match.id === 'used-battery'));
+});
+
+test('gibberish and new items stay unknown', async () => {
+  for (const text of ['asdfgh qwrt', 'blorptang', 'umbrella', 'candle', 'bed sheet']) {
+    assert.equal((await search(text)).body.status, 'unknown', text);
+  }
 });

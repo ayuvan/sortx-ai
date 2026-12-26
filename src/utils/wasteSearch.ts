@@ -181,7 +181,9 @@ export function resolveItemResult(
  */
 export function isUnidentified(text: string): boolean {
   const words = tokenize(text);
-  return ['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) => words.includes(w));
+  return ['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) =>
+    words.some((typed) => typed === w || looksLikeTypo(typed, w))
+  );
 }
 
 /**
@@ -196,6 +198,51 @@ export function findTakenName(items: GuideItem[], newItem: GuideItem): string | 
       .flatMap((item) => [item.name, ...item.aliases].map(toKey))
   );
   return [newItem.name, ...newItem.aliases].find((name) => taken.has(toKey(name))) ?? null;
+}
+
+/** Spellings that sound alike become the same: "battery" and "bateri" both give "bateri". */
+function toSoundKey(word: string): string {
+  return word.replace(/(.)\1+/gu, '$1').replace(/y/g, 'i');
+}
+
+/** Counts the letters to add, remove, change or swap to turn one word into the other. */
+function countTypos(a: string, b: string): number {
+  // typos[i][j] is the answer for the first i letters of a and the first j letters of b.
+  const typos = Array.from({ length: a.length + 1 }, (_row, i) =>
+    Array.from({ length: b.length + 1 }, (_cell, j) => (i === 0 ? j : j === 0 ? i : 0))
+  );
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const change = a[i - 1] === b[j - 1] ? 0 : 1;
+      typos[i][j] = Math.min(typos[i - 1][j] + 1, typos[i][j - 1] + 1, typos[i - 1][j - 1] + change);
+      const swapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      if (swapped) typos[i][j] = Math.min(typos[i][j], typos[i - 2][j - 2] + 1);
+    }
+  }
+  return typos[a.length][b.length];
+}
+
+/** True if typed is probably a misspelling of word. Short words must sound the same. */
+function looksLikeTypo(typed: string, word: string): boolean {
+  if (typed.length < 4 || word.length < 4 || typed[0] !== word[0]) return false;
+  const a = toSoundKey(typed);
+  const b = toSoundKey(word);
+  const shorter = Math.min(a.length, b.length);
+  const allowed = shorter >= 8 ? 2 : shorter >= 5 ? 1 : 0;
+  return countTypos(a, b) <= allowed;
+}
+
+/** The query's words, plus the guide's spelling of any word that looks misspelled. */
+function addCorrectSpellings(items: GuideItem[], queryTokens: string[]): Set<string> {
+  const guideWords = new Set(items.flatMap((item) => phraseTokenLists(item).flat()));
+  const words = new Set(queryTokens);
+  for (const typed of queryTokens) {
+    if (guideWords.has(typed)) continue;
+    for (const word of guideWords) {
+      if (looksLikeTypo(typed, word)) words.add(word);
+    }
+  }
+  return words;
 }
 
 function isRiskyItem(item: GuideItem): boolean {
@@ -281,14 +328,15 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
     };
   }
 
-  // Rule 5: Partial match -> NEVER return `found`, return `choose` with suggestions (max 5).
+  // Rule 5: Partial match or typo -> NEVER return `found`, return `choose` with suggestions (max 5).
+  const likelyWords = addCorrectSpellings(items, queryTokens);
   // Guardrail from Section 6: "broken tube light" must never match ordinary glass.
   const isTubeOrBulbQuery =
-    queryTokenSet.has('tube') ||
-    queryTokenSet.has('tubelight') ||
-    queryTokenSet.has('bulb') ||
-    queryTokenSet.has('fluorescent') ||
-    queryTokenSet.has('cfl');
+    likelyWords.has('tube') ||
+    likelyWords.has('tubelight') ||
+    likelyWords.has('bulb') ||
+    likelyWords.has('fluorescent') ||
+    likelyWords.has('cfl');
 
   const partialMatches: Array<{ item: GuideItem; overlap: number }> = [];
   for (const item of items) {
@@ -297,11 +345,11 @@ export function searchGuideItems(items: GuideItem[], rawQuery: string): GuideSea
     }
     let bestOverlap = 0;
     for (const tokens of phraseTokenLists(item)) {
-      const overlap = tokens.filter((t) => queryTokenSet.has(t)).length;
+      const overlap = tokens.filter((t) => likelyWords.has(t)).length;
       // Ignore single weak generic words like "broken" or "used" if nothing more specific matches
       const meaningful = tokens.filter(
         (t) =>
-          queryTokenSet.has(t) &&
+          likelyWords.has(t) &&
           !['used', 'old', 'broken', 'empty', 'clean', 'in', 'an', 'of', 'the', 'a'].includes(t)
       ).length;
       if (meaningful > 0 && overlap > bestOverlap) {

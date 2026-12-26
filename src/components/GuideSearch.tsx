@@ -323,7 +323,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
 
           {guideResponse.status === 'choose' && (
             <div className="space-y-3">
-              <p className="text-sm font-semibold text-white">Which one do you mean?</p>
+              <p className="text-sm font-semibold text-white">Did you mean one of these?</p>
               <div className="flex flex-wrap gap-2">
                 {guideResponse.matches.map((m) => (
                   <button
@@ -337,6 +337,14 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => openReportForm('missing', queryInput.trim(), null)}
+                className="text-xs text-[var(--color-lab-muted)] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span>None of these? Report this item</span>
+              </button>
             </div>
           )}
 
