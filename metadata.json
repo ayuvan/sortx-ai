@@ -1,0 +1,6 @@
+{
+  "name": "VerdaSort — Intelligent Waste Segregation",
+  "description": "Interactive 3D parallax waste segregation company website educating users on recycling and showcasing SORTX with a 3D animated bin-sorting simulator for 20 waste items and detailed environmental impact metrics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

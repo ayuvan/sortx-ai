@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #f4f6f3;
+  --color-surface: #ffffff;
+  --color-surface-muted: #e9eee8;
+  --color-ink: #13201a;
+  --color-ink-muted: #4b5a52;
+  --color-line: #d4ddd6;
+
+  --color-wet: #1b6b4a;
+  --color-wet-soft: #e6f2ec;
+  --color-wet-bright: #34b17a;
+
+  --color-dry: #1e547a;
+  --color-dry-soft: #e8f1f7;
+  --color-dry-bright: #4695cf;
+
+  --color-lab-bg: #0e1613;
+  --color-lab-surface: #15211c;
+  --color-lab-surface-elevated: #1b2a24;
+  --color-lab-border: #263a31;
+  --color-lab-ink: #edf2ee;
+  --color-lab-muted: #98aba0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-wet);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.perspective-stage {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .parallax-layer,
+  .tilt-card {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Custom subtle scrollbars for item catalog */
+.subtle-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.subtle-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: rgba(152, 171, 160, 0.28);
+  border-radius: 3px;
+}
+.subtle-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(152, 171, 160, 0.45);
+}
+
+/* ── Welcome Intro: Moving Glossy Royal Green Backdrop ── */
+@keyframes royalGreenFlow {
+  0% {
+    background-position: 0% 35%;
+  }
+  50% {
+    background-position: 100% 65%;
+  }
+  100% {
+    background-position: 0% 35%;
+  }
+}
+
+@keyframes royalSheenSweep {
+  0% {
+    transform: translate3d(-60%, -18%, 0) rotate(-14deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(25%, 10%, 0) rotate(-14deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(70%, 24%, 0) rotate(-14deg);
+    opacity: 0.35;
+  }
+}
+
+@keyframes royalOrbDrift {
+  0% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.12);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.65;
+  }
+}
+
+@keyframes royalOrbDriftAlt {
+  0% {
+    transform: translate3d(8%, 6%, 0) scale(1.06);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(-8%, -6%, 0) scale(0.95);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(8%, 6%, 0) scale(1.06);
+    opacity: 0.5;
+  }
+}
+
+.royal-green-surface {
+  background: linear-gradient(
+    128deg,
+    #021d13 0%,
+    #064730 22%,
+    #0c7a51 44%,
+    #053825 64%,
+    #128f60 84%,
+    #032418 100%
+  );
+  background-size: 260% 260%;
+  animation: royalGreenFlow 6.4s ease-in-out infinite;
+}
+
+.royal-gloss-sheen {
+  background: linear-gradient(
+    108deg,
+    transparent 22%,
+    rgba(255, 255, 255, 0.05) 38%,
+    rgba(212, 255, 235, 0.25) 49%,
+    rgba(255, 255, 255, 0.14) 54%,
+    rgba(255, 255, 255, 0.03) 64%,
+    transparent 78%
+  );
+  animation: royalSheenSweep 4.4s ease-in-out infinite;
+}
+
+.royal-orb-primary {
+  background: radial-gradient(
+    circle,
+    rgba(52, 211, 153, 0.34) 0%,
+    rgba(16, 128, 86, 0.16) 42%,
+    transparent 72%
+  );
+  animation: royalOrbDrift 6.5s ease-in-out infinite;
+}
+
+.royal-orb-secondary {
+  background: radial-gradient(
+    circle,
+    rgba(167, 243, 208, 0.2) 0%,
+    rgba(11, 95, 64, 0.12) 46%,
+    transparent 74%
+  );
+  animation: royalOrbDriftAlt 7.5s ease-in-out infinite;
+}
+
