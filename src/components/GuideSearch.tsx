@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Flag, HelpCircle, Leaf, Loader2, Recycle, Search, Shield, Sparkles } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, Camera, Flag, HelpCircle, Leaf, Loader2, Recycle, Search, Shield, Sparkles } from 'lucide-react';
 import { BIN_META, type WasteCategory, type WasteItem } from '../data/wasteCatalog';
 import {
   classifyWasteItem,
   getWasteGuideResult,
   searchWasteGuide,
+  searchWithPhoto,
   submitWasteReport,
 } from '../services/wasteAiClient';
 import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '../utils/wasteSearch';
+
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // the server's limit too
 
 interface GuideSearchProps {
   // The sorting page uses these to play the 3D animation.
@@ -42,12 +45,48 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
   const [reportFeedback, setReportFeedback] = useState<string | null>(null);
   const [aiEstimate, setAiEstimate] = useState<WasteItem | null>(null);
 
+  // Photo search: photoName is what the AI thinks the photo shows
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoName, setPhotoName] = useState<string | null>(null);
+
   const handleGuideResult = (response: GuideSearchResponse) => {
     setGuideResponse(response);
     setAiEstimate(null);
     setReportOpen(false);
     setReportFeedback(null);
     if (response.status === 'found') onFound?.(response);
+  };
+
+  const handlePhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const photo = e.target.files?.[0];
+    e.target.value = ''; // lets the same photo be picked again
+    if (!photo) return;
+    setGuideResponse(null);
+    setPhotoName(null);
+    setReportFeedback(null);
+    setQueryError(null);
+    if (photo.size > MAX_PHOTO_BYTES) {
+      setQueryError('That photo is larger than 8 MB. Please choose a smaller one.');
+      return;
+    }
+    setQueryLoading(true);
+    try {
+      const result = await searchWithPhoto(photo);
+      if (!result.ok || !result.data) {
+        setQueryError(result.error || 'We could not read that photo. Please type the item instead.');
+        return;
+      }
+      const { name, guide } = result.data;
+      if (!name) {
+        setQueryError(guide.status === 'unknown' ? guide.message : 'We could not tell what this is.');
+        return;
+      }
+      setPhotoName(name);
+      setQueryInput(name); // so it can be corrected and searched again
+      handleGuideResult(guide);
+    } finally {
+      setQueryLoading(false);
+    }
   };
 
   const handleQuerySubmit = async (e: React.FormEvent) => {
@@ -63,6 +102,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
     }
     setQueryLoading(true);
     setQueryError(null);
+    setPhotoName(null);
     setReportFeedback(null);
     setReportOpen(false);
     try {
@@ -198,10 +238,36 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
             </>
           )}
         </button>
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => void handlePhotoPicked(e)}
+          aria-label="Photo of a waste item"
+          data-testid="photo-input"
+          className="hidden"
+        />
+        <button
+          type="button"
+          disabled={queryLoading}
+          onClick={() => photoInputRef.current?.click()}
+          className="px-4 py-2.5 text-sm font-semibold rounded-lg bg-[#1c2b25] border border-[var(--color-lab-border)] text-white hover:border-[#4ec48d] transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+        >
+          <Camera className="w-4 h-4" />
+          <span>Use a Photo</span>
+        </button>
       </form>
       <p className="mb-4 px-1 text-xs text-[var(--color-lab-muted)]">
         This guide is for Chennai. Rules in other cities may be different.
+        Photos are sent to Google to name the item. We do not save them. Please keep people and
+        addresses out of the photo.
       </p>
+
+      {photoName && (
+        <p data-testid="photo-name" className="mb-3 px-1 text-sm text-white">
+          Your photo looks like: <strong>{photoName}</strong>. If that is wrong, type the right name above.
+        </p>
+      )}
 
       {queryError && (
         <div

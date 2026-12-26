@@ -151,6 +151,38 @@ export async function searchWasteGuide(
   }
 }
 
+export interface PhotoResult {
+  name: string | null; // null when the AI is not sure what the photo shows
+  guide: GuideSearchResponse;
+}
+
+// Sends the photo file itself. The server passes it to the AI and never saves it.
+export async function searchWithPhoto(
+  photo: File,
+  options: AiClientOptions = {}
+): Promise<AiClientResult<PhotoResult>> {
+  const fetchFn = options.fetchImpl ?? fetch;
+  try {
+    const res = await fetchFn(buildAiApiUrl('/api/photo', options.baseUrl), {
+      method: 'POST',
+      headers: { 'Content-Type': photo.type },
+      body: photo,
+      signal: options.signal,
+    });
+    const body = await parseJsonSafe(res);
+    if (!res.ok || !body?.guide) {
+      return {
+        ok: false,
+        status: res.status,
+        error: extractErrorMessage(body, 'We could not read that photo. Please type the item instead.'),
+      };
+    }
+    return { ok: true, status: res.status, data: body as unknown as PhotoResult };
+  } catch {
+    return { ok: false, error: 'We could not send that photo. Please try again, or type the item.' };
+  }
+}
+
 export async function getWasteGuideResult(
   itemId: string,
   answer?: string,

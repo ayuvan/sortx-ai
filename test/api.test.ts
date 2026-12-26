@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, handleError, normalizeAiItem, withTimeLimit } from '../app.ts';
+import { buildPhotoReply, createApp, getPhotoType, handleError, normalizeAiItem, withTimeLimit } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
 import { isUnidentified } from '../src/utils/wasteSearch.ts';
 import { createMemoryDatabase } from './memoryDatabase.ts';
@@ -333,4 +333,36 @@ test('gibberish and new items stay unknown', async () => {
   for (const text of ['asdfgh qwrt', 'blorptang', 'umbrella', 'candle', 'bed sheet']) {
     assert.equal((await search(text)).body.status, 'unknown', text);
   }
+});
+
+test('the guide, not the AI, chooses the bin for a photo', () => {
+  const found = buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Newspaper');
+  assert.deepEqual(Object.keys(found), ['name', 'guide']);
+  assert.equal(found.name, 'Newspaper');
+  assert.equal(found.guide.status, 'found');
+  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Pizza box').guide.status, 'question');
+  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Unlabelled packet').guide.status, 'unknown');
+  for (const unclear of ['not_sure', 'Not sure', '', '???']) {
+    const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, unclear);
+    assert.equal(reply.name, null);
+    assert.equal(reply.guide.status, 'unknown');
+  }
+});
+
+test('only real photos of a sensible size are accepted', async () => {
+  const sendPhoto = async (body: Buffer | string, type = 'image/jpeg') => {
+    const response = await fetch(baseUrl + '/api/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': type },
+      body: body as BodyInit,
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const jpegStart = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  assert.equal(getPhotoType(jpegStart), 'image/jpeg');
+  assertError(await sendPhoto('this is not a photo'), 400);
+  assertError(await sendPhoto('{"photo":"x"}', 'application/json'), 400);
+  assertError(await sendPhoto(''), 400);
+  assertError(await sendPhoto(Buffer.concat([jpegStart, Buffer.alloc(9 * 1024 * 1024)])), 400);
+  assertError(await sendPhoto(jpegStart), 503); // a photo, but tests have no AI key
 });
