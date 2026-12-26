@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
+import { ALL_CATALOG_ITEMS } from '../data/wasteCatalog';
 import { GuideSearch } from './GuideSearch';
 import { WelcomeIntro } from './WelcomeIntro';
 
@@ -40,7 +41,7 @@ const HABITS_IMG = '/src/assets/images/household_four_bin_habits_1798292337452.j
 const DASHBOARD_CARDS = [
   {
     id: 'practice-items',
-    title: '20 Practice Items Tested',
+    title: `${ALL_CATALOG_ITEMS.length} Practice Items`,
     desc: 'Sort a curated set of everyday plastics, cartons, cans, and food scraps step by step.',
     icon: ClipboardCheck,
     accentClass: 'bg-[var(--color-wet-soft)] text-[var(--color-wet)]',
@@ -620,7 +621,7 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
               >
                 <img
                   src={HERO_IMG}
-                  alt="Sunlit Data Dynamos circular-economy recycling pavilion surrounded by trees"
+                  alt="Illustration of a glass and wood building surrounded by trees"
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 ease-out will-change-transform"
                   style={{
@@ -629,9 +630,9 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-[#0d1914]/72 via-[#0d1914]/10 to-[#0d1914]/55 pointer-events-none" />
                 <div className="absolute top-4 left-4 right-4 sm:top-6 sm:left-6 sm:right-6 text-white">
-                  <p className="text-xs text-white/85 mb-0.5">Data Dynamos Recovery Pavilion</p>
+                  <p className="text-xs text-white/85 mb-0.5">Illustration, not a real place</p>
                   <p className="font-display text-base sm:text-lg font-semibold leading-snug">
-                    Zero-landfill sorting architecture
+                    Keep wet, dry, sanitary and special waste apart
                   </p>
                 </div>
 
@@ -645,7 +646,7 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
                       4-Stream Separation
                     </p>
                     <p className="font-mono text-xs sm:text-sm font-semibold text-[var(--color-ink)] tabular-nums truncate">
-                      20 Practice Items Ready
+                      {ALL_CATALOG_ITEMS.length} Practice Items
                     </p>
                   </div>
                 </div>
