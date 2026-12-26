@@ -9,19 +9,18 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Droplets,
-  Layers,
   LayoutGrid,
   Leaf,
   Menu,
   Recycle,
   RotateCw,
-  ScanLine,
+  Search,
   Shield,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
+import { GuideSearch } from './GuideSearch';
 import { WelcomeIntro } from './WelcomeIntro';
 
 interface HomePageProps {
@@ -36,7 +35,6 @@ const DRY_IMG = '/src/assets/images/edu_dry_materials_1798120573755.jpg';
 const WET_IMG = '/src/assets/images/edu_wet_organics_1798120574648.jpg';
 const SANITARY_IMG = '/src/assets/images/edu_sanitary_waste_1798290033423.jpg';
 const SPECIAL_IMG = '/src/assets/images/edu_special_waste_1798290035121.jpg';
-const SCANNER_IMG = '/src/assets/images/ai_optical_four_lane_gantry_1798292337457.jpg';
 const HABITS_IMG = '/src/assets/images/household_four_bin_habits_1798292337452.jpg';
 
 const DASHBOARD_CARDS = [
@@ -55,10 +53,10 @@ const DASHBOARD_CARDS = [
     accentClass: 'bg-[var(--color-dry-soft)] text-[var(--color-dry)]',
   },
   {
-    id: 'ai-recognition',
-    title: 'AI Object Recognition',
-    desc: 'Fast rule-based lookup and material classification that routes every item to its right bin.',
-    icon: ScanLine,
+    id: 'text-search',
+    title: 'Search by Name',
+    desc: 'Type an item to see its bin. If the guide does not know, it says "Not sure".',
+    icon: Search,
     accentClass: 'bg-[#fdf2e6] text-[#9b5a14]',
   },
   {
@@ -292,7 +290,6 @@ const OUTCOME_ROWS = [
 const NAV_ITEMS = [
   { href: '#education', label: 'Recycling Guide' },
   { href: '#outcomes', label: 'Material Impact' },
-  { href: '#ai-tech', label: 'SORTX' },
   { href: '#preparation', label: 'How To Prep' },
 ] as const;
 
@@ -517,7 +514,7 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
               onClick={onLaunchAiLab}
               className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium bg-[var(--color-ink)] text-white rounded-lg hover:bg-[var(--color-wet)] transition-colors flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>Try AI Sorter</span>
+              <span>Try 3D Sorter</span>
               <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
@@ -567,18 +564,31 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
       </header>
 
       <main id="top">
+        {/* ── Search box: the first thing on the page ── */}
+        <section
+          data-testid="home-search"
+          className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-6 sm:pt-8"
+        >
+          <div className="rounded-xl bg-[var(--color-lab-bg)] text-[var(--color-lab-ink)] p-4 sm:p-6">
+            <h2 className="font-display text-xl sm:text-2xl font-bold mb-4">
+              Which bin does it go in?
+            </h2>
+            <GuideSearch />
+          </div>
+        </section>
+
         {/* ── 01. Hero with Bounded 3D Perspective Parallax (zero overlap on scroll) ── */}
         <section className="relative max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 pt-8 pb-14 sm:pt-10 sm:pb-16 md:pt-14 md:pb-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             <div className="lg:col-span-5 flex flex-col justify-center">
               <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3 sm:mb-4">
-                Circular Recovery · Optical Segregation
+                Waste sorting guide for Chennai
               </p>
               <h1 className="text-[clamp(2.1rem,4.4vw,3.9rem)] font-bold leading-[1.06] tracking-[-0.03em] text-[var(--color-ink)] mb-4 sm:mb-6">
                 Sort once. Recover everything.
               </h1>
               <p className="text-sm sm:text-base md:text-lg leading-relaxed text-[var(--color-ink-muted)] max-w-[46ch] mb-6 sm:mb-8">
-                A single wrong item contaminates an entire recycling batch. Data Dynamos pairs practical household recycling education with optical AI sorting to keep dry materials pure and organic waste turning into living soil.
+                A single wrong item contaminates an entire recycling batch. Data Dynamos helps Chennai homes put each item in the right bin.
               </p>
 
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
@@ -587,7 +597,7 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
                   onClick={onLaunchAiLab}
                   className="px-6 py-3.5 text-sm font-semibold bg-[var(--color-wet)] text-white rounded-lg hover:bg-[#15573c] transition-colors inline-flex items-center justify-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Open 3D AI Sorting Lab</span>
+                  <span>Open 3D Sorting Lab</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
@@ -848,101 +858,12 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
           </div>
         </section>
 
-        {/* ── 04. SORTX Technology Showcase ── */}
-        <section id="ai-tech" className="bg-[#101a16] text-[#edf2ee] py-14 sm:py-20 md:py-28 overflow-hidden">
-          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-5">
-                <p className="text-xs font-medium tracking-wide text-[#52c790] mb-3 sm:mb-4">
-                  03. Meet SORTX
-                </p>
-                <h2 className="text-3xl md:text-4xl font-bold tracking-tight leading-[1.12] mb-5">
-                  Optical precision built for real-world waste streams.
-                </h2>
-                <p className="text-[15px] leading-relaxed text-[#a8bab0] mb-8">
-                  SORTX combines high-speed RGB imaging with near-infrared spectral analysis to classify resins, fibers, metals, glass, and organic moisture content—before directing each item cleanly into dry recovery, wet composting, sanitary, or special care.
-                </p>
-
-                <div className="space-y-5 border-t border-[#263830] pt-7">
-                  <div className="flex items-start gap-4">
-                    <ScanLine className="w-5 h-5 text-[#56a8e2] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Multi-Spectral Material Fingerprinting</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Distinguishes PET, HDPE, LDPE, and paper fibers even when labels are scuffed or crushed.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <Droplets className="w-5 h-5 text-[#52c790] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Moisture &amp; Organic Detection</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Flags greasy food-soiled containers and wet biomass so dry recycling bales stay dry and valuable.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <Layers className="w-5 h-5 text-[#d4a35a] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Continuous Impact Accounting</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Tracks per-item weight, CO₂ emissions avoided, water preserved, and finished compost yield in real time.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-9">
-                  <button
-                    type="button"
-                    onClick={onLaunchAiLab}
-                    className="px-6 py-3.5 text-sm font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4cc28c] transition-colors inline-flex items-center gap-2.5 whitespace-nowrap cursor-pointer"
-                  >
-                    <span>Launch Interactive AI Sorter</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 perspective-stage">
-                <TiltSurface maxTilt={5}>
-                  <div className="relative rounded-xl overflow-hidden border border-[#2a3f35] shadow-[0_28px_60px_-20px_rgba(0,0,0,0.6)] bg-[#0b1310]">
-                    <div className="aspect-[16/9] w-full overflow-hidden">
-                      <img
-                        src={SCANNER_IMG}
-                        alt="SORTX optical sorting gantry suspended above four parallel conveyor lanes sorting dry, wet, sanitary, and special waste streams"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0d1612]/88 via-[#0d1612]/20 to-transparent pointer-events-none" />
-                    <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4">
-                      <div>
-                        <p className="text-[11px] sm:text-xs text-[#a8bab0] mb-1">
-                          Live Optical Inspection Gantry
-                        </p>
-                        <p className="font-display text-base sm:text-lg font-semibold text-white leading-snug">
-                          Four-lane dry, wet, sanitary &amp; special routing
-                        </p>
-                      </div>
-                      <span className="font-mono text-[11px] sm:text-xs text-[#56a8e2] tabular-nums whitespace-nowrap">
-                        RGB + NIR Spectral Array
-                      </span>
-                    </div>
-                  </div>
-                </TiltSurface>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 05. Preparation Guide & Final Transition CTA ── */}
+        {/* ── 04. Preparation Guide & Final Transition CTA ── */}
         <section id="preparation" className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 py-14 sm:py-20 md:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             <div className="lg:col-span-5">
               <p className="text-xs font-medium tracking-wide text-[var(--color-wet)] mb-3">
-                04. Daily Sorting Habits
+                03. Daily Sorting Habits
               </p>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-[var(--color-ink)] mb-4">
                 Four steps before anything hits the bin.
@@ -986,10 +907,10 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
                     <span>Interactive 3D Practice Site</span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-bold text-[var(--color-ink)]">
-                    Test SORTX on 20 real waste items.
+                    Practise sorting everyday waste items.
                   </h3>
                   <p className="text-sm text-[var(--color-ink-muted)] mt-1">
-                    Watch each item get scanned, thrown into animated 3D Dry, Wet, Sanitary, or Special bins, and tallied with full environmental metrics.
+                    Watch each item get thrown into animated 3D Dry, Wet, Sanitary, or Special bins, and tallied with full environmental metrics.
                   </p>
                 </div>
                 <button
@@ -997,7 +918,7 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
                   onClick={onLaunchAiLab}
                   className="w-full sm:w-auto justify-center px-6 py-3.5 text-sm font-semibold bg-[var(--color-ink)] text-white rounded-lg hover:bg-[var(--color-wet)] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Enter AI Sorting Lab</span>
+                  <span>Enter 3D Sorting Lab</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1011,21 +932,18 @@ export function HomePage({ onLaunchAiLab, skipWelcome = false }: HomePageProps) 
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 md:px-10 py-8 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6 text-sm text-[var(--color-ink-muted)]">
           <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-6">
             <span className="font-display font-bold text-[var(--color-ink)]">Data Dynamos</span>
-            <span>Circular Recovery &amp; Optical Segregation</span>
+            <span>Waste sorting guide for Chennai</span>
           </div>
           <div className="flex flex-wrap items-center gap-5 sm:gap-6">
             <a href="#education" className="hover:text-[var(--color-ink)] transition-colors">
               Recycling Guide
-            </a>
-            <a href="#ai-tech" className="hover:text-[var(--color-ink)] transition-colors">
-              SORTX
             </a>
             <button
               type="button"
               onClick={onLaunchAiLab}
               className="hover:text-[var(--color-ink)] font-medium text-[var(--color-wet)] transition-colors cursor-pointer"
             >
-              AI Sorting Lab
+              3D Sorting Lab
             </button>
           </div>
         </div>

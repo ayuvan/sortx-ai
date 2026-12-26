@@ -155,8 +155,6 @@ function buildExplicitCustomItem(entry: ParsedWasteEntry, index: number): WasteI
     meshKind: 'custom-parcel',
     primaryColor: meta.accentCss,
     secondaryColor: '#1f292e',
-    confidence: 95.0,
-    spectralSignature: 'Uploaded JSON specification',
     preparationTip:
       category === 'sanitary'
         ? 'Wrap securely before placing in the Red sanitary waste bin.'

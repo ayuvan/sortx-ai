@@ -3,17 +3,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
-  Flag,
   Gauge,
-  HelpCircle,
   Leaf,
-  Loader2,
   Play,
   Recycle,
   RotateCcw,
-  Search,
   Shield,
-  Sparkles,
   Trees,
   Volume2,
   VolumeX,
@@ -26,19 +21,25 @@ import {
   type WasteCategory,
   type WasteItem,
 } from '../data/wasteCatalog';
-import {
-  classifyWasteItem,
-  getWasteGuideResult,
-  searchWasteGuide,
-  submitWasteReport,
-} from '../services/wasteAiClient';
-import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '../utils/wasteSearch';
+import type { FoundResponse } from '../utils/wasteSearch';
 import type { PaceMode } from '../utils/trajectoryMath';
 import type { GardenTheme } from '../three/gardenBackgrounds';
 import { SortingStage, type StageStatus } from '../three/SortingStage';
+import { GuideSearch } from './GuideSearch';
+import { StageErrorBoundary } from './StageErrorBoundary';
 import { ImpactBreakdown } from './ImpactBreakdown';
 import { WasteFileUploader } from './WasteFileUploader';
 import { ReviewerPanel } from './ReviewerPanel';
+
+const IDLE_STAGE: StageStatus = {
+  phase: 'idle',
+  activeItem: null,
+  queueLength: 0,
+  speedMultiplier: 1.0,
+  hasWarning: false,
+  idleLabel: undefined,
+  binsVisible: false,
+};
 
 interface AiSortingLabProps {
   onBackHome: () => void;
@@ -87,8 +88,6 @@ function buildWasteItemFromGuide(found: FoundResponse): WasteItem {
     meshKind: 'custom-parcel',
     primaryColor: meta.accentCss,
     secondaryColor: '#1f282c',
-    confidence: found.item.verified ? 99.0 : 92.0,
-    spectralSignature: found.item.verified ? 'Verified guide rule' : 'Guide rule (pending source)',
     preparationTip: found.result.prepare,
     landfillTime: bin === 'wet' ? '2–6 months (methane)' : 'Varies by material',
     recoveryOutcome: found.result.reason,
@@ -131,15 +130,8 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   const [inFlightIds, setInFlightIds] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<'all' | WasteCategory | 'remaining'>('all');
 
-  const [stageStatus, setStageStatus] = useState<StageStatus>({
-    phase: 'idle',
-    activeItem: null,
-    queueLength: 0,
-    speedMultiplier: 1.0,
-    hasWarning: false,
-    idleLabel: undefined,
-    binsVisible: false,
-  });
+  const [stageStatus, setStageStatus] = useState<StageStatus>(IDLE_STAGE);
+  const [stageFailed, setStageFailed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [paceMode, setPaceMode] = useState<PaceMode>('auto');
   const [gardenTheme, setGardenTheme] = useState<GardenTheme>(() =>
@@ -147,22 +139,6 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   );
   const [dismissedWarningKey, setDismissedWarningKey] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState(0);
-
-  // Guide search + follow-up question + report state (CLAUDE.md Section 5 & 10)
-  const [queryInput, setQueryInput] = useState('');
-  const [queryLoading, setQueryLoading] = useState(false);
-  const [queryError, setQueryError] = useState<string | null>(null);
-  const [guideResponse, setGuideResponse] = useState<GuideSearchResponse | null>(null);
-  const [aiFallbackLoading, setAiFallbackLoading] = useState(false);
-
-  // Report inline form state
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportMode, setReportMode] = useState<'missing' | 'wrong'>('missing');
-  const [reportItemText, setReportItemText] = useState('');
-  const [reportItemId, setReportItemId] = useState<string | null>(null);
-  const [reportNote, setReportNote] = useState('');
-  const [reportSubmitting, setReportSubmitting] = useState(false);
-  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
 
   // Reviewer panel modal
   const [reviewerOpen, setReviewerOpen] = useState(false);
@@ -199,17 +175,31 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
   const enqueueItems = useCallback((items: WasteItem[]) => {
     if (items.length === 0) return;
-    setInFlightIds((prev) => {
-      const next = new Set(prev);
-      items.forEach((i) => next.add(i.id));
-      return next;
-    });
-    setPendingQueue((prev) => [...prev, ...items]);
+    if (stageFailed) {
+      // No 3D view to animate them, so record the items straight away.
+      setSortedItems((prev) => [...prev, ...items]);
+    } else {
+      setInFlightIds((prev) => {
+        const next = new Set(prev);
+        items.forEach((i) => next.add(i.id));
+        return next;
+      });
+      setPendingQueue((prev) => [...prev, ...items]);
+    }
     setSelectedIds((prev) => {
       const next = new Set(prev);
       items.forEach((i) => next.delete(i.id));
       return next;
     });
+  }, [stageFailed]);
+
+  // Called when WebGL is missing or the 3D view breaks. Items it was still
+  // holding are released, so they can be picked again.
+  const handleStageError = useCallback(() => {
+    setStageFailed(true);
+    setPendingQueue([]);
+    setInFlightIds(new Set());
+    setStageStatus(IDLE_STAGE);
   }, []);
 
   const handleConsumeQueueBatch = useCallback((consumedIds: string[]) => {
@@ -263,135 +253,12 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     setPendingQueue([]);
     setInFlightIds(new Set());
     setSelectedIds(new Set());
-    setQueryError(null);
-    setGuideResponse(null);
-    setReportOpen(false);
-    setReportFeedback(null);
     setDismissedWarningKey(null);
     setResetSignal((s) => s + 1);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
-    }
-  };
-
-  const handleGuideResult = useCallback(
-    (response: GuideSearchResponse) => {
-      setGuideResponse(response);
-      setReportOpen(false);
-      setReportFeedback(null);
-
-      if (response.status === 'found') {
-        const wasteItem = buildWasteItemFromGuide(response);
-        enqueueItems([wasteItem]);
-      }
-    },
-    [enqueueItems]
-  );
-
-  const handleQuerySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = queryInput.trim();
-    if (!trimmed || trimmed.length < 2) {
-      setQueryError('Enter a waste item name (at least 2 characters).');
-      return;
-    }
-    if (trimmed.length > 80) {
-      setQueryError('Query must be 80 characters or fewer.');
-      return;
-    }
-    setQueryLoading(true);
-    setQueryError(null);
-    setReportFeedback(null);
-    setReportOpen(false);
-    try {
-      const result = await searchWasteGuide(trimmed);
-      if (!result.ok || !result.data) {
-        setQueryError(result.error || 'Could not search the waste guide right now.');
-        return;
-      }
-      handleGuideResult(result.data);
-    } finally {
-      setQueryLoading(false);
-    }
-  };
-
-  const handlePickQuestionAnswer = async (itemId: string, answer: string) => {
-    setQueryLoading(true);
-    setQueryError(null);
-    try {
-      const result = await getWasteGuideResult(itemId, answer);
-      if (!result.ok || !result.data) {
-        setQueryError(result.error || 'Could not resolve your answer.');
-        return;
-      }
-      handleGuideResult(result.data);
-    } finally {
-      setQueryLoading(false);
-    }
-  };
-
-  const handlePickChooseMatch = async (itemId: string) => {
-    setQueryLoading(true);
-    setQueryError(null);
-    try {
-      const result = await getWasteGuideResult(itemId);
-      if (!result.ok || !result.data) {
-        setQueryError(result.error || 'Could not load that item.');
-        return;
-      }
-      handleGuideResult(result.data);
-    } finally {
-      setQueryLoading(false);
-    }
-  };
-
-  const handleAiEstimateFallback = async (itemName: string) => {
-    setAiFallbackLoading(true);
-    setQueryError(null);
-    try {
-      const result = await classifyWasteItem(itemName);
-      if (!result.ok || !result.data) {
-        setQueryError(result.error || 'AI classification is unavailable right now.');
-        return;
-      }
-      enqueueItems([result.data]);
-    } finally {
-      setAiFallbackLoading(false);
-    }
-  };
-
-  const openReportForm = (type: 'missing' | 'wrong', text: string, itemId: string | null) => {
-    setReportMode(type);
-    setReportItemText(text.slice(0, 80));
-    setReportItemId(itemId);
-    setReportNote('');
-    setReportFeedback(null);
-    setReportOpen(true);
-  };
-
-  const handleSubmitReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReportSubmitting(true);
-    setQueryError(null);
-    try {
-      const res = await submitWasteReport({
-        type: reportMode,
-        item_text: reportItemText.trim(),
-        item_id: reportMode === 'wrong' ? reportItemId : null,
-        note: reportNote.trim(),
-      });
-      if (!res.ok) {
-        setQueryError(res.error || 'Could not submit report.');
-        return;
-      }
-      setReportOpen(false);
-      setReportFeedback(
-        `Report submitted for "${reportItemText.trim()}". Once a reviewer approves it, it will appear in search.`
-      );
-    } finally {
-      setReportSubmitting(false);
     }
   };
 
@@ -409,7 +276,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     const cat = stageStatus.activeItem?.category || 'dry';
     const targetBin = BIN_META[cat]?.label ?? 'Dry Waste';
     if (stageStatus.phase === 'spawning') return `Loading · ${name}`;
-    if (stageStatus.phase === 'scanning') return `Scanning · ${name}`;
+    if (stageStatus.phase === 'showing') return `Showing · ${name}`;
     if (stageStatus.phase === 'throwing') return `Throwing ${name} → ${targetBin}`;
     return `Securing ${targetBin} bin`;
   }, [stageStatus, sortedItems.length]);
@@ -458,7 +325,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   const phaseLabel = useMemo(() => {
     if (stageStatus.phase === 'idle') return 'Ready';
     if (stageStatus.phase === 'spawning') return 'Loading';
-    if (stageStatus.phase === 'scanning') return 'Scanning';
+    if (stageStatus.phase === 'showing') return 'Showing';
     if (stageStatus.phase === 'throwing') return 'Launching';
     return 'Securing Bin';
   }, [stageStatus.phase]);
@@ -522,7 +389,20 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
       <main>
         {/* ── 3D Four-Bin Interactive Sorting Stage ── */}
+        {stageFailed ? (
+          <section className="max-w-[1320px] mx-auto px-6 md:px-10 pt-8">
+            <p
+              role="status"
+              data-testid="stage-fallback"
+              className="px-4 py-3 rounded-lg bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] text-sm"
+            >
+              The 3D view cannot run on this device. You can still search for any item below.
+            </p>
+          </section>
+        ) : (
+        <>
         <section className="relative w-full h-[380px] sm:h-[440px] lg:h-[480px] border-b border-[var(--color-lab-border)] bg-[var(--color-lab-bg)] overflow-hidden">
+          <StageErrorBoundary onError={handleStageError}>
           <SortingStage
             pendingQueue={pendingQueue}
             onConsumeQueueBatch={handleConsumeQueueBatch}
@@ -532,7 +412,9 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             paceMode={paceMode}
             gardenTheme={gardenTheme}
             resetSignal={resetSignal}
+            onError={handleStageError}
           />
+          </StageErrorBoundary>
 
           {/* Idle Garden Tour View Badge (top-left corner while bins are hidden) */}
           {stageStatus.phase === 'idle' && !stageStatus.binsVisible && stageStatus.idleLabel && (
@@ -715,274 +597,16 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </div>
           </div>
         </section>
+        </>
+        )}
 
         {/* ── Search Guide, Catalog & Custom Uploads ── */}
         <section id="catalog" className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-8">
-          {/* Waste Guide Query Form (follows CLAUDE.md Section 5 & 10 demo path) */}
-          <form
-            onSubmit={handleQuerySubmit}
-            className="mb-4 p-4 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-          >
-            <div className="flex-1">
-              <label htmlFor="custom-waste-input" className="sr-only">
-                Search or enter a waste item
-              </label>
-              <input
-                id="custom-waste-input"
-                type="text"
-                maxLength={80}
-                value={queryInput}
-                onChange={(e) => {
-                  setQueryInput(e.target.value);
-                  if (queryError) setQueryError(null);
-                }}
-                placeholder="Search any waste item (e.g., newspaper, pizza box, used battery, used sanitary pad)..."
-                className="w-full px-4 py-2.5 text-sm rounded-lg bg-[#0d1512] border border-[var(--color-lab-border)] text-white placeholder:text-[#6f8378] focus:outline-none focus:border-[#45c78a]"
-                disabled={queryLoading}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={queryLoading}
-              className="px-5 py-2.5 text-sm font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4ec48d] transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              {queryLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Checking…</span>
-                </>
-              ) : (
-                <>
-                  <Search className="w-4 h-4" />
-                  <span>Check Bin</span>
-                </>
-              )}
-            </button>
-          </form>
-
-          {queryError && (
-            <div
-              role="alert"
-              className="mb-4 px-4 py-3 rounded-lg bg-[#2e1b18] border border-[#6e372d] text-xs text-[#f2b8ad]"
-            >
-              {queryError}
-            </div>
-          )}
-
-          {reportFeedback && (
-            <div
-              role="status"
-              data-testid="report-feedback"
-              className="mb-4 px-4 py-3 rounded-lg bg-[#10241b] border border-[#26543e] text-xs text-[#8fe5bc]"
-            >
-              {reportFeedback}
-            </div>
-          )}
-
-          {/* Guide Response Card: found | question | choose | unknown */}
-          {guideResponse && (
-            <div
-              data-testid={`guide-result-${guideResponse.status}`}
-              className="mb-6 p-5 rounded-xl bg-[var(--color-lab-surface-elevated)] border border-[var(--color-lab-border)]"
-            >
-              {guideResponse.status === 'found' && (
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border"
-                        style={{
-                          backgroundColor: BIN_META[guideResponse.result.bin].bgCss,
-                          borderColor: BIN_META[guideResponse.result.bin].borderCss,
-                          color: BIN_META[guideResponse.result.bin].textCss,
-                        }}
-                      >
-                        {renderBinIcon(guideResponse.result.bin)}
-                        <span>
-                          {BIN_META[guideResponse.result.bin].label} ({BIN_META[guideResponse.result.bin].colourName})
-                        </span>
-                      </span>
-                      <h3 className="text-base font-bold text-white">{guideResponse.item.name}</h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openReportForm('wrong', guideResponse.item.name, guideResponse.item.id)
-                      }
-                      className="text-xs text-[var(--color-lab-muted)] hover:text-white inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      <span>Report wrong bin</span>
-                    </button>
-                  </div>
-                  <p className="text-sm text-[#e0ece5]">{guideResponse.result.reason}</p>
-                  <p className="text-xs text-[var(--color-lab-muted)]">
-                    <strong className="text-white">Prepare:</strong> {guideResponse.result.prepare}
-                  </p>
-                  {guideResponse.result.warning && (
-                    <p className="text-xs text-[#f2a65a] font-medium">
-                      Warning: {guideResponse.result.warning}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-[var(--color-lab-muted)]">
-                    {guideResponse.item.verified
-                      ? 'Verified rule'
-                      : 'Not yet checked against an official source'}
-                    {guideResponse.result.source_name && ` · ${guideResponse.result.source_name}`}
-                    {guideResponse.result.source_url &&
-                    guideResponse.result.source_url.startsWith('https://') ? (
-                      <>
-                        {' · '}
-                        <a
-                          href={guideResponse.result.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="underline text-[#6dbaf0] hover:text-white"
-                        >
-                          Source
-                        </a>
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-              )}
-
-              {guideResponse.status === 'question' && (
-                <div className="space-y-3">
-                  <div className="flex items-start gap-2.5">
-                    <HelpCircle className="w-4 h-4 text-[#6dbaf0] mt-0.5 shrink-0" />
-                    <div>
-                      <p className="text-xs font-medium text-[#6dbaf0]">
-                        {guideResponse.item.name} · Quick follow-up
-                      </p>
-                      <p className="text-base font-bold text-white mt-0.5">
-                        {guideResponse.question}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {guideResponse.options.map((opt) => (
-                      <button
-                        key={opt.answer}
-                        type="button"
-                        disabled={queryLoading}
-                        onClick={() =>
-                          void handlePickQuestionAnswer(guideResponse.item.id, opt.answer)
-                        }
-                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#1d2e27] border border-[#3a5c4e] text-white hover:bg-[#2a4238] transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {guideResponse.status === 'choose' && (
-                <div className="space-y-3">
-                  <p className="text-sm font-semibold text-white">Which one do you mean?</p>
-                  <div className="flex flex-wrap gap-2">
-                    {guideResponse.matches.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={queryLoading}
-                        onClick={() => void handlePickChooseMatch(m.id)}
-                        className="px-3.5 py-2 text-xs font-medium rounded-lg bg-[#182620] border border-[var(--color-lab-border)] text-white hover:border-[#4ec48d] transition-colors cursor-pointer"
-                      >
-                        {m.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {guideResponse.status === 'unknown' && (
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs font-semibold text-[#e6a95c]">Not sure</p>
-                    <p className="text-sm text-white mt-1">{guideResponse.message}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openReportForm(
-                          // An item we already list is reported as wrong, not missing.
-                          guideResponse.item ? 'wrong' : 'missing',
-                          guideResponse.item?.name ?? guideResponse.query,
-                          guideResponse.item?.id ?? null
-                        )
-                      }
-                      className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#3ba976] text-[#0b1410] hover:bg-[#4ec48d] inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      <span>Report this item</span>
-                    </button>
-                    {/* The AI must not guess a bin for something unidentified. */}
-                    {!isUnidentified(`${guideResponse.query} ${guideResponse.item?.name ?? ''}`) && (
-                      <button
-                        type="button"
-                        disabled={aiFallbackLoading}
-                        onClick={() =>
-                          void handleAiEstimateFallback(guideResponse.query || queryInput.trim())
-                        }
-                        className="px-4 py-2 text-xs font-medium rounded-lg bg-[#1c2b25] border border-[var(--color-lab-border)] text-[#d7e5de] hover:border-[#4ec48d] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                      >
-                        {aiFallbackLoading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Sparkles className="w-3.5 h-3.5" />
-                        )}
-                        <span>Estimate with AI &amp; sort in 3D</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {reportOpen && (
-                <form
-                  onSubmit={(e) => void handleSubmitReport(e)}
-                  className="mt-4 pt-4 border-t border-[var(--color-lab-border)] grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs"
-                >
-                  <div className="sm:col-span-5">
-                    <label className="block text-[var(--color-lab-muted)] mb-1">
-                      Item name ({reportMode === 'wrong' ? 'wrong bin' : 'missing item'})
-                    </label>
-                    <input
-                      required
-                      maxLength={80}
-                      value={reportItemText}
-                      onChange={(e) => setReportItemText(e.target.value)}
-                      className="w-full px-3 py-2 rounded bg-[#0d1512] border border-[var(--color-lab-border)] text-white"
-                    />
-                  </div>
-                  <div className="sm:col-span-5">
-                    <label className="block text-[var(--color-lab-muted)] mb-1">
-                      Note (optional). Please do not include personal details.
-                    </label>
-                    <input
-                      maxLength={300}
-                      value={reportNote}
-                      onChange={(e) => setReportNote(e.target.value)}
-                      placeholder="Any detail to help the reviewer"
-                      className="w-full px-3 py-2 rounded bg-[#0d1512] border border-[var(--color-lab-border)] text-white"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 flex items-end gap-2">
-                    <button
-                      type="submit"
-                      disabled={reportSubmitting}
-                      className="w-full px-3 py-2 rounded font-semibold bg-[#3ba976] text-[#0b1410] hover:bg-[#4ec48d] cursor-pointer disabled:opacity-60"
-                    >
-                      {reportSubmitting ? 'Sending…' : 'Send'}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
+          <GuideSearch
+            key={resetSignal}
+            onFound={(found) => enqueueItems([buildWasteItemFromGuide(found)])}
+            onAiEstimate={(item) => enqueueItems([item])}
+          />
 
           {/* Toolbar Row: 4-Bin Filter Tabs + Batch & Reviewer Actions */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
@@ -1143,7 +767,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
       <footer className="border-t border-[var(--color-lab-border)] bg-[#0b120f]">
         <div className="max-w-[1320px] mx-auto px-6 md:px-10 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
           <p>
-            <strong className="font-display text-white">SORTX</strong> · Interactive Sorting Lab by Data Dynamos
+            <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
           </p>
           <button
             type="button"

@@ -17,8 +17,6 @@ const SAMPLE_ITEM: WasteItem = {
   meshKind: 'custom-parcel',
   primaryColor: '#3ca374',
   secondaryColor: '#1b573b',
-  confidence: 96.2,
-  spectralSignature: 'Oil-saturated cellulose fiber',
   preparationTip: 'Tear off clean top lid for dry waste if unsoiled.',
   landfillTime: '2 months',
   recoveryOutcome: 'Composted with brown carbon feedstock',

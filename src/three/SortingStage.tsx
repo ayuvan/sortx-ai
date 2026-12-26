@@ -18,9 +18,9 @@ import {
 import { buildSortingBin, type SortingBinRig } from './bins';
 import { buildGardenEnvironment, type GardenEnvironment, type GardenTheme } from './gardenBackgrounds';
 import { buildWasteItemMesh } from './wasteMeshes';
-import { playBinDrop, playScanChime, playThrowWhoosh } from '../utils/soundFx';
+import { playBinDrop, playItemChime, playThrowWhoosh } from '../utils/soundFx';
 
-export type AnimationPhase = 'idle' | 'spawning' | 'scanning' | 'throwing' | 'closing';
+export type AnimationPhase = 'idle' | 'spawning' | 'showing' | 'throwing' | 'closing';
 
 export interface StageStatus {
   phase: AnimationPhase;
@@ -41,6 +41,7 @@ interface SortingStageProps {
   paceMode: PaceMode;
   gardenTheme: GardenTheme;
   resetSignal: number;
+  onError: () => void; // the 3D view broke while running
 }
 
 interface ActiveParticle {
@@ -61,7 +62,7 @@ const _desiredTarget = new THREE.Vector3();
 const _savedCamPos = new THREE.Vector3();
 
 const SPAWN_DURATION = 0.3;
-const SCAN_DURATION = 0.68;
+const SHOW_DURATION = 0.68;
 const THROW_DURATION = 0.88;
 const CLOSING_DURATION = 0.44;
 const CANNON_RECOIL_DURATION = 0.48;
@@ -76,12 +77,14 @@ export function SortingStage({
   paceMode,
   gardenTheme,
   resetSignal,
+  onError,
 }: SortingStageProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const callbacksRef = useRef({
     onConsumeQueueBatch,
     onItemSorted,
     onStatusChange,
+    onError,
     soundEnabled,
     paceMode,
     gardenTheme,
@@ -90,6 +93,7 @@ export function SortingStage({
     onConsumeQueueBatch,
     onItemSorted,
     onStatusChange,
+    onError,
     soundEnabled,
     paceMode,
     gardenTheme,
@@ -262,7 +266,7 @@ export function SortingStage({
     let lastTourStep = -1;
     let lastEmittedIdleLabel = getIdleTourState(activeGarden.theme, 0).label;
 
-    // Wrap all 4 bins, floor guide tracks, and scanner pedestal so they hide cleanly during idle tours
+    // Wrap all 4 bins, floor guide tracks, and pedestal so they hide cleanly during idle tours
     const sortingRigGroup = new THREE.Group();
     sortingRigGroup.visible = false;
     sortingRigGroup.position.y = -1.45;
@@ -328,10 +332,10 @@ export function SortingStage({
       sortingRigGroup.add(track);
     });
 
-    // Foreground SORTX Staging Pedestal & Optical Scanner Arch
-    const scannerGroup = new THREE.Group();
-    scannerGroup.position.set(0, 0, _startPos.z);
-    sortingRigGroup.add(scannerGroup);
+    // Pedestal where each item appears before it is thrown
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.position.set(0, 0, _startPos.z);
+    sortingRigGroup.add(pedestalGroup);
 
     const pedestalBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.82, 0.94, 0.24, 32),
@@ -339,14 +343,14 @@ export function SortingStage({
     );
     pedestalBase.position.y = 0.12;
     pedestalBase.receiveShadow = true;
-    scannerGroup.add(pedestalBase);
+    pedestalGroup.add(pedestalBase);
 
     const pedestalTop = new THREE.Mesh(
       new THREE.CylinderGeometry(0.66, 0.74, 0.12, 32),
       new THREE.MeshPhysicalMaterial({ color: 0x263830, roughness: 0.28, metalness: 0.4, clearcoat: 0.5 })
     );
     pedestalTop.position.y = 0.29;
-    scannerGroup.add(pedestalTop);
+    pedestalGroup.add(pedestalTop);
 
     const pedestalRingMat = new THREE.MeshStandardMaterial({
       color: 0x6ea68c,
@@ -361,53 +365,7 @@ export function SortingStage({
     );
     pedestalRing.rotation.x = Math.PI / 2;
     pedestalRing.position.y = 0.355;
-    scannerGroup.add(pedestalRing);
-
-    const archMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa8a1,
-      roughness: 0.32,
-      metalness: 0.82,
-    });
-    const archCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.02, 0, 0),
-      new THREE.Vector3(-0.92, 0.85, 0),
-      new THREE.Vector3(-0.55, 1.18, 0),
-      new THREE.Vector3(0, 1.24, 0),
-      new THREE.Vector3(0.55, 1.18, 0),
-      new THREE.Vector3(0.92, 0.85, 0),
-      new THREE.Vector3(1.02, 0, 0),
-    ]);
-    const archMesh = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 32, 0.036, 12, false), archMat);
-    archMesh.position.z = -0.18;
-    scannerGroup.add(archMesh);
-
-    const flangeGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.09, 20);
-    const flangeMat = new THREE.MeshStandardMaterial({ color: 0x24312c, roughness: 0.42, metalness: 0.72 });
-    const leftFlange = new THREE.Mesh(flangeGeo, flangeMat);
-    leftFlange.position.set(-1.02, 0.045, -0.18);
-    scannerGroup.add(leftFlange);
-    const rightFlange = new THREE.Mesh(flangeGeo, flangeMat);
-    rightFlange.position.set(1.02, 0.045, -0.18);
-    scannerGroup.add(rightFlange);
-
-    const sensorPod = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.09, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x1a2420, roughness: 0.36, metalness: 0.72 })
-    );
-    sensorPod.position.set(0, 1.21, -0.18);
-    scannerGroup.add(sensorPod);
-
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: 0x4ca2df,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const beamMesh = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.24, 24, 1, true), beamMat);
-    beamMesh.position.set(0, 0.86, -0.05);
-    scannerGroup.add(beamMesh);
+    pedestalGroup.add(pedestalRing);
 
     const arcLineMat = new THREE.LineBasicMaterial({
       color: 0x4ca2df,
@@ -541,7 +499,6 @@ export function SortingStage({
         const glowMat = rig.glowRing.material as THREE.MeshStandardMaterial;
         glowMat.emissiveIntensity = rig.category === 'special' ? 0.38 : 0.28;
       });
-      beamMat.opacity = 0;
       arcLineMat.opacity = 0;
       pedestalRingMat.emissiveIntensity = 0.35;
       emitStatus('idle', null, 1.0);
@@ -555,7 +512,6 @@ export function SortingStage({
         activeItem = null;
         rampStreak = 0;
         idleReturnTimer = 4.5;
-        beamMat.opacity = 0;
         arcLineMat.opacity = 0;
         pedestalRingMat.color.setHex(0x6ea68c);
         pedestalRingMat.emissive.setHex(0x2fa36e);
@@ -596,7 +552,6 @@ export function SortingStage({
       currentTargetBinZ = targetMouth.z;
 
       const accentHex = BIN_META[targetCategory]?.accentHex ?? 0x4ca2df;
-      beamMat.color.setHex(accentHex);
       arcLineMat.color.setHex(accentHex);
       pedestalRingMat.color.setHex(accentHex);
       pedestalRingMat.emissive.setHex(accentHex);
@@ -695,8 +650,8 @@ export function SortingStage({
       if (phase === 'idle') {
         _desiredTarget.set(0, 1.05, 0.35);
         _desiredCamPos.set(0, homeY, homeZ);
-      } else if (phase === 'spawning' || phase === 'scanning') {
-        // Zoom in noticeably toward the staging pedestal where items scan and launch
+      } else if (phase === 'spawning' || phase === 'showing') {
+        // Zoom in noticeably toward the staging pedestal where items appear and launch
         _desiredTarget.set(0, 0.96, 1.55);
         _desiredCamPos.set(0, homeY * 0.85, homeZ * 0.81);
       } else if (phase === 'throwing') {
@@ -844,23 +799,20 @@ export function SortingStage({
         activeMesh.rotation.y += dt * 1.8 * speedMult;
 
         if (t >= 1) {
-          phase = 'scanning';
+          phase = 'showing';
           phaseElapsed = 0;
           soundPlayedForPhase = false;
-          emitStatus('scanning', activeItem, speedMult);
+          emitStatus('showing', activeItem, speedMult);
         }
-      } else if (phase === 'scanning' && activeMesh) {
-        const t = Math.min(1, (phaseElapsed * speedMult) / SCAN_DURATION);
+      } else if (phase === 'showing' && activeMesh) {
+        const t = Math.min(1, (phaseElapsed * speedMult) / SHOW_DURATION);
         if (!soundPlayedForPhase) {
           soundPlayedForPhase = true;
-          playScanChime(callbacksRef.current.soundEnabled, targetCategory);
+          playItemChime(callbacksRef.current.soundEnabled, targetCategory);
         }
         activeMesh.rotation.y += dt * 3.2 * speedMult;
         activeMesh.position.y = _startPos.y + 0.1 + Math.sin(t * Math.PI * 2) * 0.06;
 
-        beamMat.opacity = 0.24 + Math.sin(t * Math.PI) * 0.28;
-        beamMesh.position.y = 0.92 + Math.sin(t * Math.PI * 3) * 0.14;
-        beamMesh.rotation.y += dt * 2.5 * speedMult;
 
         updateArcGeometry(targetMouth);
         arcLineMat.opacity = t > 0.4 ? (t - 0.4) * 0.85 : 0;
@@ -869,7 +821,6 @@ export function SortingStage({
           phase = 'throwing';
           phaseElapsed = 0;
           soundPlayedForPhase = false;
-          beamMat.opacity = 0;
           // Trigger cannon POV zoom-in/out jerk & muzzle pulse right on launch!
           cannonRecoilTime = 0;
           muzzleFlash = 1.0;
@@ -994,72 +945,83 @@ export function SortingStage({
       renderBusy = true;
       frameId = requestAnimationFrame(() => {
         if (disposed) return;
-        renderDirty = false;
-        const now = performance.now();
-        const dt = Math.min(0.09, Math.max(0.016, (now - lastTime) / 1000));
-        lastTime = now;
-        totalElapsed += dt;
-
-        // Randomized automatic controls:
-        // Wind increases/decreases gradually toward a new random target (never discrete jumps).
-        if (totalElapsed >= nextWindShiftAt) {
-          targetWind = Number((0.35 + Math.random() * 1.95).toFixed(2));
-          nextWindShiftAt = totalElapsed + 7 + Math.random() * 7;
+        try {
+          drawFrame();
+        } catch (error) {
+          // React cannot catch errors inside an animation frame, so report it ourselves.
+          console.error('The 3D view stopped working.', error);
+          disposed = true;
+          callbacksRef.current.onError();
         }
-        currentWind = stepGradualWind(currentWind, targetWind, dt, 0.14);
-
-        // Theme lighting: keep Sakura Day/Night crisp during idle tour; gentle random drift otherwise.
-        if (activeGarden.theme === 'sakura' && !binsVisible && phase === 'idle') {
-          sunsetBlend = stepGradualWind(sunsetBlend, 0, dt, 1.5);
-          nightBlend = stepGradualWind(nightBlend, targetNightBlend, dt, 1.35);
-        } else {
-          if (totalElapsed >= nextLightShiftAt) {
-            targetSunsetBlend = Math.random() > 0.5 ? 1.0 : 0.0;
-            nextLightShiftAt = totalElapsed + 16 + Math.random() * 12;
-          }
-          sunsetBlend = stepGradualWind(sunsetBlend, targetSunsetBlend, dt, 0.055);
-          nightBlend = stepGradualWind(nightBlend, 0, dt, 1.6);
-        }
-
-        activeGarden.update(totalElapsed, dt, { wind: currentWind, sunsetBlend, nightBlend });
-
-        const isIdleTourActive =
-          phase === 'idle' && !binsVisible && !isUserDragging && userOrbitCooldown <= 0;
-        if (!isIdleTourActive) {
-          controls.update();
-        }
-        advanceSimulation(dt);
-
-        // Apply transient cannon kick offset strictly around render so OrbitControls never drifts
-        const hasKick = cannonRecoilTime >= 0 && cannonRecoilTime < CANNON_RECOIL_DURATION;
-        if (hasKick) {
-          const rt = Math.min(1, cannonRecoilTime / CANNON_RECOIL_DURATION);
-          const kick = computeCannonKickOffset(rt);
-          const shakeX = Math.sin(rt * Math.PI * 6) * (1 - rt) * 0.085;
-          _savedCamPos.copy(camera.position);
-          camera.position.x += shakeX;
-          camera.position.y += kick * 0.36;
-          camera.position.z += kick * 1.15;
-          camera.lookAt(controls.target);
-        }
-
-        renderer.render(scene, camera);
-
-        if (hasKick) {
-          camera.position.copy(_savedCamPos);
-          camera.lookAt(controls.target);
-        }
-
-        const done = () => {
-          renderBusy = false;
-          if (disposed) return;
-          // Continuous gentle loop keeps petals, pollen, clouds, hanging baskets, and swaying grass alive
-          requestRender();
-        };
-
-        if (isSoftwareGl) afterDraw(done);
-        else done();
       });
+    }
+
+    function drawFrame() {
+      renderDirty = false;
+      const now = performance.now();
+      const dt = Math.min(0.09, Math.max(0.016, (now - lastTime) / 1000));
+      lastTime = now;
+      totalElapsed += dt;
+
+      // Randomized automatic controls:
+      // Wind increases/decreases gradually toward a new random target (never discrete jumps).
+      if (totalElapsed >= nextWindShiftAt) {
+        targetWind = Number((0.35 + Math.random() * 1.95).toFixed(2));
+        nextWindShiftAt = totalElapsed + 7 + Math.random() * 7;
+      }
+      currentWind = stepGradualWind(currentWind, targetWind, dt, 0.14);
+
+      // Theme lighting: keep Sakura Day/Night crisp during idle tour; gentle random drift otherwise.
+      if (activeGarden.theme === 'sakura' && !binsVisible && phase === 'idle') {
+        sunsetBlend = stepGradualWind(sunsetBlend, 0, dt, 1.5);
+        nightBlend = stepGradualWind(nightBlend, targetNightBlend, dt, 1.35);
+      } else {
+        if (totalElapsed >= nextLightShiftAt) {
+          targetSunsetBlend = Math.random() > 0.5 ? 1.0 : 0.0;
+          nextLightShiftAt = totalElapsed + 16 + Math.random() * 12;
+        }
+        sunsetBlend = stepGradualWind(sunsetBlend, targetSunsetBlend, dt, 0.055);
+        nightBlend = stepGradualWind(nightBlend, 0, dt, 1.6);
+      }
+
+      activeGarden.update(totalElapsed, dt, { wind: currentWind, sunsetBlend, nightBlend });
+
+      const isIdleTourActive =
+        phase === 'idle' && !binsVisible && !isUserDragging && userOrbitCooldown <= 0;
+      if (!isIdleTourActive) {
+        controls.update();
+      }
+      advanceSimulation(dt);
+
+      // Apply transient cannon kick offset strictly around render so OrbitControls never drifts
+      const hasKick = cannonRecoilTime >= 0 && cannonRecoilTime < CANNON_RECOIL_DURATION;
+      if (hasKick) {
+        const rt = Math.min(1, cannonRecoilTime / CANNON_RECOIL_DURATION);
+        const kick = computeCannonKickOffset(rt);
+        const shakeX = Math.sin(rt * Math.PI * 6) * (1 - rt) * 0.085;
+        _savedCamPos.copy(camera.position);
+        camera.position.x += shakeX;
+        camera.position.y += kick * 0.36;
+        camera.position.z += kick * 1.15;
+        camera.lookAt(controls.target);
+      }
+
+      renderer.render(scene, camera);
+
+      if (hasKick) {
+        camera.position.copy(_savedCamPos);
+        camera.lookAt(controls.target);
+      }
+
+      const done = () => {
+        renderBusy = false;
+        if (disposed) return;
+        // Continuous gentle loop keeps petals, pollen, clouds, hanging baskets, and swaying grass alive
+        requestRender();
+      };
+
+      if (isSoftwareGl) afterDraw(done);
+      else done();
     }
 
     wakeLoopRef.current = () => {
@@ -1086,6 +1048,7 @@ export function SortingStage({
 
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      callbacksRef.current.onError();
     };
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 

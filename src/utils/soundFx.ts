@@ -18,7 +18,7 @@ function getCtx(): AudioContext | null {
   return sharedCtx;
 }
 
-const SCAN_PITCH: Record<WasteCategory, number> = {
+const ITEM_PITCH: Record<WasteCategory, number> = {
   dry: 580,
   wet: 490,
   sanitary: 430,
@@ -32,7 +32,7 @@ const DROP_PITCH: Record<WasteCategory, number> = {
   special: 120,
 };
 
-export function playScanChime(enabled: boolean, category: WasteCategory) {
+export function playItemChime(enabled: boolean, category: WasteCategory) {
   if (!enabled) return;
   const ctx = getCtx();
   if (!ctx) return;
@@ -41,7 +41,7 @@ export function playScanChime(enabled: boolean, category: WasteCategory) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = 'sine';
-  const base = SCAN_PITCH[category] ?? 520;
+  const base = ITEM_PITCH[category] ?? 520;
   osc.frequency.setValueAtTime(base, now);
   osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.14);
 

@@ -24,7 +24,7 @@ export function computeThrowPosition(
 }
 
 /**
- * Smooth ease-in-out curve for the optical lid swing animation.
+ * Smooth ease-in-out curve for the bin lid swing animation.
  */
 export function computeLidAngle(phase: 'closed' | 'opening' | 'open' | 'closing', localT: number): number {
   const maxOpenAngle = 1.18; // radians (~67 deg)

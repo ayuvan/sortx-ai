@@ -265,8 +265,7 @@ test('the AI is never asked about something unidentified', async () => {
 });
 
 test('the AI may choose any of our bins, but the code never chooses for it', () => {
-  assert.equal(normalizeAiItem({ category: 'special', confidence: 40 }, 'old toy', '1')?.category, 'special');
-  assert.equal(normalizeAiItem({ category: 'special', confidence: 40 }, 'old toy', '1')?.confidence, 40);
+  assert.equal(normalizeAiItem({ category: 'special' }, 'old toy', '1')?.category, 'special');
   assert.equal(normalizeAiItem({ category: 'not sure' }, 'old toy', '1'), null);
   assert.equal(normalizeAiItem({}, 'old toy', '1'), null);
 });

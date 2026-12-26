@@ -28,7 +28,6 @@ export function ImpactBreakdown({
       'Bin',
       'Material Stream',
       'Weight (g)',
-      'Confidence (%)',
       'CO2 Saved (kg)',
       'Energy Saved (kWh)',
       'Water Saved (L)',
@@ -41,7 +40,6 @@ export function ImpactBreakdown({
       BIN_META[i.category]?.label ?? i.category,
       `"${i.stream}"`,
       i.weightGrams,
-      i.confidence,
       i.co2SavedKg,
       i.energySavedKwh,
       i.waterSavedLiters,
@@ -73,7 +71,7 @@ export function ImpactBreakdown({
             No items sorted yet
           </h2>
           <p className="text-sm text-[var(--color-lab-muted)] max-w-md mx-auto mb-6">
-            Search or select any item above to watch SORTX scan and throw it into the Dry, Wet, Sanitary, or Special waste bin. Your live recycling metrics and environmental breakdown will appear here.
+            Search or select any item above to sort it into the Dry, Wet, Sanitary, or Special waste bin. Your live recycling metrics and environmental breakdown will appear here.
           </p>
           <button
             type="button"
@@ -348,7 +346,7 @@ export function ImpactBreakdown({
               <tr className="border-b border-[var(--color-lab-border)] bg-[#101915] text-[11px] font-medium text-[var(--color-lab-muted)]">
                 <th className="py-3 px-5">Item Name</th>
                 <th className="py-3 px-4">Bin Routed</th>
-                <th className="py-3 px-4">Stream &amp; Confidence</th>
+                <th className="py-3 px-4">Stream</th>
                 <th className="py-3 px-4 text-right">Weight</th>
                 <th className="py-3 px-4 text-right">CO₂e Saved</th>
                 <th className="py-3 px-5">Recovery Pathway &amp; Tip</th>
@@ -367,9 +365,6 @@ export function ImpactBreakdown({
                         {item.name}
                         {item.isCustom ? ' · Estimate, not checked' : ''}
                       </p>
-                      <p className="text-[11px] text-[var(--color-lab-muted)] mt-0.5 font-mono">
-                        {item.spectralSignature}
-                      </p>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
@@ -382,7 +377,6 @@ export function ImpactBreakdown({
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-[var(--color-lab-muted)]">
                       <p className="text-[var(--color-lab-ink)]">{item.stream}</p>
-                      <p className="font-mono text-[11px] tabular-nums">{item.confidence}% match</p>
                     </td>
                     <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[var(--color-lab-ink)] whitespace-nowrap">
                       {item.weightGrams} g

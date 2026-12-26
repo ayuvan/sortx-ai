@@ -1,6 +1,6 @@
 {
-  "name": "VerdaSort — Intelligent Waste Segregation",
-  "description": "Interactive 3D parallax waste segregation company website educating users on recycling and showcasing SORTX with a 3D animated bin-sorting simulator for 20 waste items and detailed environmental impact metrics.",
+  "name": "Data Dynamos — Waste Segregation Guide for Chennai",
+  "description": "Waste segregation guide for Chennai: search an item to find its bin, report missing items, and practise sorting in a 3D view.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

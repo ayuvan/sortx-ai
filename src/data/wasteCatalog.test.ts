@@ -19,7 +19,6 @@ test('every waste item has valid positive weights and environmental impact data'
   for (const item of WASTE_CATALOG) {
     assert.ok(item.weightGrams > 0, `${item.id} should have positive weight`);
     assert.ok(item.co2SavedKg > 0, `${item.id} should have positive CO2 saved`);
-    assert.ok(item.confidence >= 90 && item.confidence <= 100);
     assert.ok(item.preparationTip.length > 10);
     assert.ok(item.recoveryOutcome.length > 10);
   }

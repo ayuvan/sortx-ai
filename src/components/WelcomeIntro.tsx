@@ -232,12 +232,12 @@ export function WelcomeIntro({ onStartReveal, onComplete }: WelcomeIntroProps) {
               : 'opacity-0 translate-y-3'
           }`}
         >
-          <span className="whitespace-nowrap">Intelligent Waste Segregation</span>
+          <span className="whitespace-nowrap">Waste Segregation Guide</span>
           <span aria-hidden="true" className="hidden sm:inline text-emerald-200/55">
             ·
           </span>
           <span className="whitespace-nowrap mt-1 sm:mt-0 text-emerald-200/90">
-            SORTX
+            Chennai
           </span>
         </p>
 
