@@ -4,7 +4,13 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { GoogleGenAI } from '@google/genai';
 import type { Database, ReportStatus, ReportType } from './db.ts';
 import type { GuideItem } from './src/data/guideItems.ts';
-import { cleanSearchText, isUnidentified, resolveItemResult, searchGuideItems } from './src/utils/wasteSearch.ts';
+import {
+  cleanSearchText,
+  findTakenName,
+  isUnidentified,
+  resolveItemResult,
+  searchGuideItems,
+} from './src/utils/wasteSearch.ts';
 import type { WasteCategory } from './src/data/wasteCatalog.ts';
 
 let aiClient: GoogleGenAI | null = null;
@@ -44,9 +50,9 @@ export function handleError(
   res: Response,
   _next: NextFunction
 ) {
-  // A bad request, such as broken JSON, carries a 4xx status.
+  // A bad request, such as broken JSON or a huge body, carries a 4xx status.
   if (error.status && error.status >= 400 && error.status < 500) {
-    sendApiError(res, error.status, 'BAD_REQUEST', 'We could not understand that request.');
+    sendApiError(res, 400, 'BAD_REQUEST', 'We could not understand that request.');
     return;
   }
   // Details go to the server log only, never to the browser.
@@ -54,40 +60,30 @@ export function handleError(
   sendApiError(res, 500, 'SERVER_ERROR', 'Something went wrong. Please try again.');
 }
 
-function checkReviewKey(req: Request, res: Response): boolean {
-  const expected = process.env.REVIEW_KEY;
-  if (!expected) {
-    sendApiError(
-      res,
-      401,
-      'REVIEW_KEY_NOT_CONFIGURED',
-      'Reviewer access is disabled because REVIEW_KEY is not configured on the server.'
-    );
-    return false;
-  }
-  const provided = typeof req.headers['x-review-key'] === 'string' ? req.headers['x-review-key'] : '';
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    sendApiError(res, 401, 'UNAUTHORIZED', 'Invalid reviewer key.');
-    return false;
-  }
-  return true;
+// If REVIEW_KEY is not set on the server, no key is correct.
+function isCorrectKey(key: string): boolean {
+  const expected = Buffer.from(process.env.REVIEW_KEY ?? '');
+  const given = Buffer.from(key);
+  // timingSafeEqual always takes the same time, so response times give no hints about the key.
+  return expected.length > 0 && given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
 const LIMIT_WINDOW_MS = 10 * 60 * 1000;
 
-// Returns a function that says whether a visitor has used up their requests
-// for the last 10 minutes. Each limiter keeps its own count.
-function createRateLimiter(maxRequests: number) {
+// Counts what each visitor did in the last 10 minutes. Each limiter has its own counts.
+function createRateLimiter(max: number) {
   const timesByIp = new Map<string, number[]>();
-  return (ip: string): boolean => {
+
+  function getRecent(ip: string): number[] {
     const now = Date.now();
-    const recent = (timesByIp.get(ip) ?? []).filter((time) => now - time < LIMIT_WINDOW_MS);
-    const isLimited = recent.length >= maxRequests;
-    if (!isLimited) recent.push(now);
-    timesByIp.set(ip, recent);
-    return isLimited;
+    return (timesByIp.get(ip) ?? []).filter((time) => now - time < LIMIT_WINDOW_MS);
+  }
+
+  return {
+    isFull: (ip: string) => getRecent(ip).length >= max,
+    count: (ip: string) => {
+      timesByIp.set(ip, [...getRecent(ip), Date.now()]);
+    },
   };
 }
 
@@ -224,10 +220,26 @@ export function createApp(db: Database) {
   const app = express();
   // Render sits in front of the app. Without this, all visitors would share one limit.
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '100kb' }));
 
-  const isReportLimited = createRateLimiter(20);
-  const isAiLimited = createRateLimiter(20);
+  const reportLimiter = createRateLimiter(20);
+  const aiLimiter = createRateLimiter(20);
+  const wrongKeyLimiter = createRateLimiter(10);
+
+  // Checks the reviewer key. If it is not accepted, this sends the error and returns false.
+  function checkReviewKey(req: Request, res: Response): boolean {
+    const ip = req.ip || 'unknown';
+    if (wrongKeyLimiter.isFull(ip)) {
+      sendApiError(res, 429, 'TOO_MANY_ATTEMPTS', 'Too many wrong keys. Please wait 10 minutes and try again.');
+      return false;
+    }
+    if (!isCorrectKey(req.get('x-review-key') ?? '')) {
+      wrongKeyLimiter.count(ip);
+      sendApiError(res, 401, 'UNAUTHORIZED', 'That reviewer key is not correct.');
+      return false;
+    }
+    return true;
+  }
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
@@ -273,8 +285,8 @@ export function createApp(db: Database) {
 
   // ── CLAUDE.md Section 5 & 7: Resident Report Route (rate-limited) ──
   app.post('/api/reports', asyncRoute(async (req, res) => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    if (isReportLimited(ip)) {
+    const ip = req.ip || 'unknown';
+    if (reportLimiter.isFull(ip)) {
       sendApiError(
         res,
         429,
@@ -283,6 +295,8 @@ export function createApp(db: Database) {
       );
       return;
     }
+
+    reportLimiter.count(ip);
 
     const type = typeof req.body?.type === 'string' ? req.body.type.trim() : '';
     const itemText = typeof req.body?.item_text === 'string' ? req.body.item_text.trim() : '';
@@ -296,7 +310,7 @@ export function createApp(db: Database) {
       sendApiError(res, 400, 'INVALID_TYPE', 'Report type must be "missing" or "wrong".');
       return;
     }
-    if (!itemText || itemText.length > 80) {
+    if (!cleanSearchText(itemText) || itemText.length > 80) {
       sendApiError(res, 400, 'INVALID_ITEM_TEXT', 'Item text must be between 1 and 80 characters.');
       return;
     }
@@ -305,20 +319,24 @@ export function createApp(db: Database) {
       return;
     }
     if (type === 'wrong') {
-      if (!itemId || !(await db.getItems()).some((i) => i.id === itemId)) {
-        sendApiError(res, 400, 'INVALID_ITEM_ID', 'Please reference an existing item for a wrong-bin report.');
+      if (!itemId) {
+        sendApiError(res, 400, 'MISSING_ITEM_ID', 'Please say which item is wrong.');
+        return;
+      }
+      if (!(await db.getItems()).some((item) => item.id === itemId)) {
+        sendApiError(res, 404, 'ITEM_NOT_FOUND', 'We could not find that waste item.');
         return;
       }
     }
 
-    const report = await db.addReport({
+    await db.addReport({
       type: type as ReportType,
       item_text: itemText,
       item_id: type === 'wrong' ? itemId : null,
       note,
     });
 
-    res.status(201).json({ report });
+    res.status(201).json({ ok: true });
   }));
 
   // ── CLAUDE.md Section 5 & 7: Reviewer Routes (protected by x-review-key) ──
@@ -362,8 +380,8 @@ export function createApp(db: Database) {
     const sourceName = typeof req.body?.source_name === 'string' ? req.body.source_name.trim() : '';
     const sourceUrl = typeof req.body?.source_url === 'string' ? req.body.source_url.trim() : '';
 
-    if (!name || name.length > 80) {
-      sendApiError(res, 400, 'INVALID_NAME', 'Name is required (max 80 characters).');
+    if (!cleanSearchText(name) || [name, ...aliases].some((text) => text.length > 80)) {
+      sendApiError(res, 400, 'INVALID_NAME', 'A name is required. Names can have up to 80 characters each.');
       return;
     }
     if (!VALID_BINS.includes(bin as WasteCategory)) {
@@ -374,8 +392,12 @@ export function createApp(db: Database) {
       sendApiError(res, 400, 'MISSING_FIELDS', 'Reason, prepare tip, and source name are required.');
       return;
     }
-    if (!sourceUrl.startsWith('https://')) {
-      sendApiError(res, 400, 'INVALID_SOURCE_URL', 'Source URL must start with https://.');
+    if ([reason, prepare, warning ?? '', sourceName, sourceUrl].some((text) => text.length > 500)) {
+      sendApiError(res, 400, 'TEXT_TOO_LONG', 'Each field can have up to 500 characters.');
+      return;
+    }
+    if (!sourceUrl.startsWith('https://') || !URL.canParse(sourceUrl)) {
+      sendApiError(res, 400, 'INVALID_SOURCE_URL', 'The source link must be a full address starting with https://.');
       return;
     }
 
@@ -401,6 +423,12 @@ export function createApp(db: Database) {
       ],
     };
 
+    const takenName = findTakenName(items, item);
+    if (takenName) {
+      sendApiError(res, 409, 'NAME_TAKEN', `"${takenName}" already belongs to another item.`);
+      return;
+    }
+
     // The database saves the item and closes the report together, or does neither.
     const outcome = await db.approveReport(reportId, item);
     if (outcome === 'not_found') {
@@ -420,7 +448,7 @@ export function createApp(db: Database) {
       return;
     }
 
-    res.json({ report: await db.getReport(reportId), item });
+    res.json({ ok: true });
   }));
 
   app.post('/api/reports/:id/reject', asyncRoute(async (req, res) => {
@@ -435,12 +463,11 @@ export function createApp(db: Database) {
       sendApiError(res, 409, 'REPORT_ALREADY_REVIEWED', 'This report has already been reviewed.');
       return;
     }
-    const rejected = await db.rejectReport(reportId);
-    if (!rejected) {
+    if (!(await db.rejectReport(reportId))) {
       sendApiError(res, 409, 'REPORT_ALREADY_REVIEWED', 'This report has already been reviewed.');
       return;
     }
-    res.json({ report: rejected });
+    res.json({ ok: true });
   }));
 
   // ── Existing AI Fallback Classification Routes (4-bin aware) ──
@@ -467,10 +494,12 @@ export function createApp(db: Database) {
       return;
     }
 
-    if (isAiLimited(req.ip || 'unknown')) {
+    const ip = req.ip || 'unknown';
+    if (aiLimiter.isFull(ip)) {
       sendApiError(res, 429, 'RATE_LIMITED', 'Too many AI estimates. Please wait a few minutes and try again.');
       return;
     }
+    aiLimiter.count(ip);
 
     try {
       const interaction = await getAiClient().interactions.create({
@@ -527,10 +556,12 @@ export function createApp(db: Database) {
       return;
     }
 
-    if (isAiLimited(req.ip || 'unknown')) {
+    const ip = req.ip || 'unknown';
+    if (aiLimiter.isFull(ip)) {
       sendApiError(res, 429, 'RATE_LIMITED', 'Too many AI estimates. Please wait a few minutes and try again.');
       return;
     }
+    aiLimiter.count(ip);
 
     try {
       const interaction = await getAiClient().interactions.create({

@@ -960,7 +960,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                   </div>
                   <div className="sm:col-span-5">
                     <label className="block text-[var(--color-lab-muted)] mb-1">
-                      Note (optional, max 300 chars)
+                      Note (optional). Please do not include personal details.
                     </label>
                     <input
                       maxLength={300}

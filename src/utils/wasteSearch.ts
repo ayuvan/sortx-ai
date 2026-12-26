@@ -184,6 +184,20 @@ export function isUnidentified(text: string): boolean {
   return ['unlabelled', 'unlabeled', 'unidentified', 'unknown'].some((w) => words.includes(w));
 }
 
+/**
+ * Returns the first name or alias of newItem that already belongs to a different item, or null.
+ * Two items with the same name would make search ask "which one?" every time.
+ */
+export function findTakenName(items: GuideItem[], newItem: GuideItem): string | null {
+  const toKey = (text: string) => tokenize(text).join(' ');
+  const taken = new Set(
+    items
+      .filter((item) => item.id !== newItem.id)
+      .flatMap((item) => [item.name, ...item.aliases].map(toKey))
+  );
+  return [newItem.name, ...newItem.aliases].find((name) => taken.has(toKey(name))) ?? null;
+}
+
 function isRiskyItem(item: GuideItem): boolean {
   return item.outcomes.some((o) => o.bin === 'special' || o.bin === 'sanitary');
 }

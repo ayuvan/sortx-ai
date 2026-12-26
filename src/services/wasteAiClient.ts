@@ -185,7 +185,7 @@ export async function getWasteGuideResult(
 export async function submitWasteReport(
   payload: { type: 'missing' | 'wrong'; item_text: string; item_id?: string | null; note?: string },
   options: AiClientOptions = {}
-): Promise<AiClientResult<WasteReportRecord>> {
+): Promise<AiClientResult<true>> {
   const fetchFn = options.fetchImpl ?? fetch;
   try {
     const res = await fetchFn(buildAiApiUrl('/api/reports', options.baseUrl), {
@@ -195,7 +195,7 @@ export async function submitWasteReport(
       signal: options.signal,
     });
     const body = await parseJsonSafe(res);
-    if (!res.ok || !body?.report) {
+    if (!res.ok || !body?.ok) {
       return {
         ok: false,
         status: res.status,
@@ -205,7 +205,7 @@ export async function submitWasteReport(
     return {
       ok: true,
       status: res.status,
-      data: body.report as WasteReportRecord,
+      data: true,
     };
   } catch {
     return {
@@ -256,7 +256,7 @@ export async function approveWasteReport(
   reportId: string,
   payload: ApproveReportPayload,
   options: AiClientOptions = {}
-): Promise<AiClientResult<WasteReportRecord>> {
+): Promise<AiClientResult<true>> {
   const fetchFn = options.fetchImpl ?? fetch;
   try {
     const res = await fetchFn(
@@ -272,7 +272,7 @@ export async function approveWasteReport(
       }
     );
     const body = await parseJsonSafe(res);
-    if (!res.ok || !body?.report) {
+    if (!res.ok || !body?.ok) {
       return {
         ok: false,
         status: res.status,
@@ -282,7 +282,7 @@ export async function approveWasteReport(
     return {
       ok: true,
       status: res.status,
-      data: body.report as WasteReportRecord,
+      data: true,
     };
   } catch {
     return {
@@ -296,7 +296,7 @@ export async function rejectWasteReport(
   reviewKey: string,
   reportId: string,
   options: AiClientOptions = {}
-): Promise<AiClientResult<WasteReportRecord>> {
+): Promise<AiClientResult<true>> {
   const fetchFn = options.fetchImpl ?? fetch;
   try {
     const res = await fetchFn(
@@ -308,7 +308,7 @@ export async function rejectWasteReport(
       }
     );
     const body = await parseJsonSafe(res);
-    if (!res.ok || !body?.report) {
+    if (!res.ok || !body?.ok) {
       return {
         ok: false,
         status: res.status,
@@ -318,7 +318,7 @@ export async function rejectWasteReport(
     return {
       ok: true,
       status: res.status,
-      data: body.report as WasteReportRecord,
+      data: true,
     };
   } catch {
     return {

@@ -52,9 +52,9 @@ export function createMemoryDatabase(startItems: GuideItem[]): Database {
     },
     async rejectReport(id) {
       const report = reports.find((r) => r.id === id && r.status === 'pending');
-      if (!report) return null;
+      if (!report) return false;
       close(report, 'rejected');
-      return report;
+      return true;
     },
   };
 }

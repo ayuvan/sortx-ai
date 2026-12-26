@@ -26,7 +26,7 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
   const [activeId, setActiveId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [aliases, setAliases] = useState('');
-  const [bin, setBin] = useState<WasteCategory>('dry');
+  const [bin, setBin] = useState<WasteCategory | ''>('');
   const [reason, setReason] = useState('');
   const [prepare, setPrepare] = useState('');
   const [warning, setWarning] = useState('');
@@ -35,6 +35,16 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
   const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
+
+  // After a wrong key, clear it and hide the reports until the right one is entered.
+  const showFailure = (status: number | undefined, message: string) => {
+    setError(message);
+    if (status === 401) {
+      setReviewKey('');
+      setReports([]);
+      setLoaded(false);
+    }
+  };
 
   const loadPending = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -49,7 +59,7 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
     try {
       const res = await fetchReports(key, 'pending');
       if (!res.ok || !res.data) {
-        setError(res.error || 'Could not load pending reports.');
+        showFailure(res.status, res.error || 'Could not load pending reports.');
         return;
       }
       setReports(res.data);
@@ -61,9 +71,9 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
 
   const startApprove = (rep: WasteReportRecord) => {
     setActiveId(rep.id);
-    setName(rep.item_text);
+    setName(''); // the reviewer writes a clean name; the resident's text is shown above the form
     setAliases('');
-    setBin('dry');
+    setBin('');
     setReason('');
     setPrepare('');
     setWarning('');
@@ -75,6 +85,7 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
 
   const handleApproveSubmit = async (e: React.FormEvent, repId: string) => {
     e.preventDefault();
+    if (!bin) return; // the form already requires a choice
     setSubmitting(true);
     setError(null);
     try {
@@ -92,7 +103,7 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
         source_url: sourceUrl.trim(),
       });
       if (!res.ok) {
-        setError(res.error || 'Approval failed.');
+        showFailure(res.status, res.error || 'Approval failed.');
         return;
       }
       setReports((prev) => prev.filter((r) => r.id !== repId));
@@ -105,12 +116,13 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
   };
 
   const handleReject = async (repId: string) => {
+    if (!window.confirm('Are you sure you want to reject this report?')) return;
     setSubmitting(true);
     setError(null);
     try {
       const res = await rejectWasteReport(reviewKey.trim(), repId);
       if (!res.ok) {
-        setError(res.error || 'Could not reject report.');
+        showFailure(res.status, res.error || 'Could not reject report.');
         return;
       }
       setReports((prev) => prev.filter((r) => r.id !== repId));
@@ -150,7 +162,8 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
               type="password"
               value={reviewKey}
               onChange={(e) => setReviewKey(e.target.value)}
-              placeholder="Enter x-review-key (server REVIEW_KEY)"
+              aria-label="Reviewer key"
+              placeholder="Reviewer key"
               className="flex-1 px-3.5 py-2 text-xs rounded-lg bg-[#0d1512] border border-[var(--color-lab-border)] text-white placeholder:text-[#6f8378] focus:outline-none focus:border-[#45c78a]"
               autoComplete="off"
             />
@@ -193,6 +206,9 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
                     {rep.type === 'wrong' ? 'Wrong bin report' : 'Missing item report'}
                   </p>
                   <p className="text-sm font-semibold text-white mt-0.5">{rep.item_text}</p>
+                  <p className="text-xs text-[var(--color-lab-muted)] mt-1">
+                    {new Date(rep.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                  </p>
                   {rep.note && (
                     <p className="text-xs text-[var(--color-lab-muted)] mt-1">Note: {rep.note}</p>
                   )}
@@ -234,10 +250,14 @@ export function ReviewerPanel({ open, onClose, onApprovedItem }: ReviewerPanelPr
                   <div>
                     <label className="block text-[var(--color-lab-muted)] mb-1">Target Bin</label>
                     <select
+                      required
                       value={bin}
                       onChange={(e) => setBin(e.target.value as WasteCategory)}
                       className="w-full px-3 py-1.5 rounded bg-[#0d1512] border border-[var(--color-lab-border)] text-white"
                     >
+                      <option value="" disabled>
+                        Choose a bin
+                      </option>
                       <option value="wet">Wet (Green)</option>
                       <option value="dry">Dry (Blue)</option>
                       <option value="sanitary">Sanitary (Red)</option>

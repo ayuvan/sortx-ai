@@ -27,8 +27,8 @@ export interface Database {
   getReport(id: string): Promise<WasteReport | null>;
   listReports(status: ReportStatus): Promise<WasteReport[]>;
   approveReport(id: string, item: GuideItem): Promise<ApproveOutcome>;
-  /** Returns null if the report is no longer pending. */
-  rejectReport(id: string): Promise<WasteReport | null>;
+  /** Returns false if the report is no longer pending. */
+  rejectReport(id: string): Promise<boolean>;
 }
 
 export function connectToSupabase(): Database {
@@ -83,10 +83,9 @@ export function connectToSupabase(): Database {
         .update({ status: 'rejected', reviewed_at: new Date().toISOString() })
         .eq('id', id)
         .eq('status', 'pending') // so a report that was just approved cannot be rejected
-        .select()
-        .maybeSingle();
+        .select('id');
       if (error) throw toError('reject a report', error);
-      return data && toReport(data);
+      return data.length === 1;
     },
   };
 }

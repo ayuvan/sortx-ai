@@ -27,8 +27,8 @@ after(() => {
   server.close();
 });
 
-async function get(path: string) {
-  const response = await fetch(baseUrl + path);
+async function get(path: string, headers: Record<string, string> = {}) {
+  const response = await fetch(baseUrl + path, { headers });
   return { status: response.status, body: await response.json() };
 }
 
@@ -142,40 +142,101 @@ test('Tamil letters are searched, not treated as empty', async () => {
   assert.equal(body.status, 'unknown');
 });
 
-test('demo path: report, approve, then found but still not verified', async () => {
-  const sent = await post('/api/reports', { type: 'missing', item_text: 'thermocol plate' });
+const reviewerKey = { 'x-review-key': 'test-only-key' };
+const approval = {
+  name: 'Thermocol plate',
+  aliases: ['foam plate'],
+  bin: 'dry',
+  reason: 'Test reason',
+  prepare: 'Test step',
+  warning: null,
+  source_name: 'Test source',
+  source_url: 'https://example.org/',
+};
+
+// Sends a report and returns its id, which only reviewers can see.
+async function addReport(report: object): Promise<string> {
+  const sent = await post('/api/reports', report);
   assert.equal(sent.status, 201);
+  assert.deepEqual(sent.body, { ok: true });
+  return (await db.listReports('pending')).at(-1)!.id;
+}
 
-  const key = { 'x-review-key': 'test-only-key' };
-  const approved = await post(
-    `/api/reports/${sent.body.report.id}/approve`,
-    {
-      name: 'Thermocol plate',
-      aliases: [],
-      bin: 'dry',
-      reason: 'Test reason',
-      prepare: 'Test step',
-      warning: null,
-      source_name: 'Test source',
-      source_url: 'https://example.org/',
-    },
-    key
-  );
+test('demo path: report, approve, then found but still not verified', async () => {
+  const id = await addReport({ type: 'missing', item_text: 'thermocol plate' });
+  const approved = await post(`/api/reports/${id}/approve`, approval, reviewerKey);
   assert.equal(approved.status, 200);
+  assert.deepEqual(approved.body, { ok: true });
 
-  const { body } = await search('thermocol plate');
+  const { body } = await search('foam plate');
   assert.equal(body.status, 'found');
   assert.equal(body.item.verified, false);
   assert.equal(body.result.source_url, 'https://example.org/');
 });
 
+test('the report list has exactly the agreed fields, oldest first', async () => {
+  const first = await addReport({ type: 'missing', item_text: 'first' });
+  const second = await addReport({ type: 'wrong', item_text: 'Newspaper', item_id: 'newspaper', note: 'hi' });
+  const { status, body } = await get('/api/reports?status=pending', reviewerKey);
+  assert.equal(status, 200);
+  assert.deepEqual(body.reports.map((r: { id: string }) => r.id), [first, second]);
+  const { created_at, ...rest } = body.reports[1];
+  assert.match(created_at, /Z$/);
+  assert.deepEqual(rest, {
+    id: second,
+    type: 'wrong',
+    item_text: 'Newspaper',
+    item_id: 'newspaper',
+    note: 'hi',
+    status: 'pending',
+    reviewed_at: null,
+  });
+  for (const id of [first, second]) {
+    assert.deepEqual((await post(`/api/reports/${id}/reject`, undefined, reviewerKey)).body, { ok: true });
+  }
+});
+
 test('a report can be reviewed only once', async () => {
-  const key = { 'x-review-key': 'test-only-key' };
-  const sent = await post('/api/reports', { type: 'wrong', item_text: 'Newspaper', item_id: 'newspaper' });
-  const path = `/api/reports/${sent.body.report.id}/reject`;
-  assert.equal((await post(path, {}, key)).status, 200);
-  assertError(await post(path, {}, key), 409);
-  assertError(await post('/api/reports/999/reject', {}, key), 404);
+  const id = await addReport({ type: 'missing', item_text: 'once' });
+  assert.equal((await post(`/api/reports/${id}/reject`, undefined, reviewerKey)).status, 200);
+  assertError(await post(`/api/reports/${id}/reject`, undefined, reviewerKey), 409);
+  assertError(await post(`/api/reports/${id}/approve`, approval, reviewerKey), 409);
+  assertError(await post('/api/reports/999/reject', undefined, reviewerKey), 404);
+});
+
+test('approve refuses names that belong to another item, and question items', async () => {
+  const id = await addReport({ type: 'missing', item_text: 'cell' });
+  const path = `/api/reports/${id}/approve`;
+  assertError(await post(path, { ...approval, name: 'Newspapers', aliases: [] }, reviewerKey), 409);
+  assertError(await post(path, { ...approval, name: 'Power cell', aliases: ['Batteries'] }, reviewerKey), 409);
+
+  const pizza = await addReport({ type: 'wrong', item_text: 'Pizza box', item_id: 'pizza-box' });
+  const reply = await post(`/api/reports/${pizza}/approve`, { ...approval, name: 'Pizza box', aliases: [] }, reviewerKey);
+  assertError(reply, 409);
+  assert.equal(reply.body.error.code, 'QUESTION_ITEM_LOCKED');
+});
+
+test('approving a correction may keep the same name', async () => {
+  const id = await addReport({ type: 'wrong', item_text: 'Newspaper', item_id: 'newspaper' });
+  const reply = await post(`/api/reports/${id}/approve`, { ...approval, name: 'Newspaper', aliases: [] }, reviewerKey);
+  assert.equal(reply.status, 200);
+  assert.equal((await search('newspaper')).body.result.reason, 'Test reason');
+});
+
+test('bad reports and approvals are refused', async () => {
+  assertError(await post('/api/reports', { type: 'other', item_text: 'x' }), 400);
+  assertError(await post('/api/reports', { type: 'missing', item_text: ' ' }), 400);
+  assertError(await post('/api/reports', { type: 'missing', item_text: 'a'.repeat(81) }), 400);
+  assertError(await post('/api/reports', { type: 'missing', item_text: 'x', note: 'a'.repeat(301) }), 400);
+  assertError(await post('/api/reports', { type: 'missing', item_text: 'x', note: 'a'.repeat(200_000) }), 400);
+  assertError(await post('/api/reports', { type: 'wrong', item_text: 'x' }), 400);
+  assertError(await post('/api/reports', { type: 'wrong', item_text: 'x', item_id: 'no-such-item' }), 404);
+
+  const id = await addReport({ type: 'missing', item_text: 'x' });
+  const path = `/api/reports/${id}/approve`;
+  for (const change of [{ name: '' }, { bin: '' }, { bin: 'blue' }, { reason: '' }, { prepare: '' }, { source_name: '' }, { source_url: 'http://example.org' }, { source_url: 'https://' }]) {
+    assertError(await post(path, { ...approval, name: 'Something new', aliases: [], ...change }, reviewerKey), 400);
+  }
 });
 
 test('a database failure gives a JSON 500 without details', async (t) => {
@@ -208,4 +269,42 @@ test('the AI may choose any of our bins, but the code never chooses for it', () 
   assert.equal(normalizeAiItem({ category: 'special', confidence: 40 }, 'old toy', '1')?.confidence, 40);
   assert.equal(normalizeAiItem({ category: 'not sure' }, 'old toy', '1'), null);
   assert.equal(normalizeAiItem({}, 'old toy', '1'), null);
+});
+
+// These two use up a limit, so each gets its own server.
+async function startFreshServer() {
+  const app = createApp(createMemoryDatabase(INITIAL_GUIDE_ITEMS));
+  app.use(handleError);
+  const fresh = app.listen(0);
+  await once(fresh, 'listening');
+  return { fresh, url: `http://localhost:${(fresh.address() as AddressInfo).port}/api/reports` };
+}
+
+test('too many wrong reviewer keys are blocked', async () => {
+  const { fresh, url } = await startFreshServer();
+  try {
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await fetch(url, { headers: { 'x-review-key': 'wrong' } })).status, 401);
+    }
+    const blocked = await fetch(url, { headers: reviewerKey }); // even the right key must wait
+    assertError({ status: blocked.status, body: await blocked.json() }, 429);
+  } finally {
+    fresh.close();
+  }
+});
+
+test('too many reports are blocked', async () => {
+  const { fresh, url } = await startFreshServer();
+  const options = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'missing', item_text: 'x' }),
+  };
+  try {
+    for (let i = 0; i < 20; i++) assert.equal((await fetch(url, options)).status, 201);
+    const blocked = await fetch(url, options);
+    assertError({ status: blocked.status, body: await blocked.json() }, 429);
+  } finally {
+    fresh.close();
+  }
 });
