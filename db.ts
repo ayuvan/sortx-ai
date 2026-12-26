@@ -1,7 +1,7 @@
 // All Supabase calls are here. The rest of the app only sees the Database interface,
 // so tests can swap in a simple in-memory version (like a Java interface).
 import { createClient } from '@supabase/supabase-js';
-import type { GuideItem } from './src/data/guideItems.ts';
+import { INITIAL_GUIDE_ITEMS, type GuideItem } from './src/data/guideItems.ts';
 
 export type ReportType = 'missing' | 'wrong';
 export type ReportStatus = 'pending' | 'approved' | 'rejected';
@@ -29,6 +29,85 @@ export interface Database {
   approveReport(id: string, item: GuideItem): Promise<ApproveOutcome>;
   /** Returns false if the report is no longer pending. */
   rejectReport(id: string): Promise<boolean>;
+}
+
+export function createInMemoryDatabase(startItems: GuideItem[] = INITIAL_GUIDE_ITEMS): Database {
+  const items = structuredClone(startItems);
+  const reports: WasteReport[] = [];
+
+  return {
+    async getItems() {
+      return items;
+    },
+    async saveItems(newItems) {
+      for (const incoming of newItems) {
+        const idx = items.findIndex((entry) => entry.id === incoming.id);
+        if (idx >= 0) items[idx] = incoming;
+        else items.push(incoming);
+      }
+    },
+    async addReport(report) {
+      const saved: WasteReport = {
+        ...report,
+        id: String(reports.length + 1),
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        reviewed_at: null,
+      };
+      reports.push(saved);
+      return saved;
+    },
+    async getReport(id) {
+      return reports.find((r) => r.id === id) ?? null;
+    },
+    async listReports(status) {
+      return reports.filter((r) => r.status === status);
+    },
+    async approveReport(id, item) {
+      const report = reports.find((r) => r.id === id);
+      if (!report) return 'not_found';
+      if (report.status !== 'pending') return 'already_reviewed';
+      const index = items.findIndex((i) => i.id === item.id);
+      if (report.type === 'wrong') {
+        if (index === -1) return 'not_found';
+        if (items[index].question) return 'has_question';
+        items[index] = item;
+      } else {
+        if (index !== -1) return 'name_taken';
+        items.push(item);
+      }
+      report.status = 'approved';
+      report.reviewed_at = new Date().toISOString();
+      return 'ok';
+    },
+    async rejectReport(id) {
+      const report = reports.find((r) => r.id === id && r.status === 'pending');
+      if (!report) return false;
+      report.status = 'rejected';
+      report.reviewed_at = new Date().toISOString();
+      return true;
+    },
+  };
+}
+
+export function connectDatabase(): Database {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_KEY?.trim();
+  if (url && key) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return connectToSupabase();
+      }
+    } catch {
+      console.warn('[Data Dynamos] SUPABASE_URL is invalid; falling back to bundled guide items.');
+    }
+  } else {
+    console.warn(
+      '[Data Dynamos] SUPABASE_URL or SUPABASE_SERVICE_KEY not set; starting with bundled in-memory guide items.'
+    );
+  }
+  return createInMemoryDatabase(INITIAL_GUIDE_ITEMS);
 }
 
 export function connectToSupabase(): Database {

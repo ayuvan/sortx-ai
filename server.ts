@@ -5,15 +5,19 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp, handleError } from './app.ts';
-import { connectToSupabase } from './db.ts';
+import { connectDatabase } from './db.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+const distPath = path.resolve(__dirname, 'dist');
+const hasDistBuild = fs.existsSync(path.join(distPath, 'index.html'));
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.npm_lifecycle_event === 'start' && hasDistBuild);
 
 async function startServer() {
-  const app = createApp(connectToSupabase());
+  const app = createApp(connectDatabase());
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -23,7 +27,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));
       app.get('*', (_req: Request, res: Response) => {
