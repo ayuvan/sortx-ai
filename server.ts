@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,24 @@ function slugifyId(name: string): string {
 
 function sendApiError(res: Response, status: number, code: string, message: string) {
   res.status(status).json({ error: { code, message } });
+}
+
+// Express knows this is an error handler because it has four parameters,
+// so "_next" must stay even though we do not use it.
+function handleError(
+  error: Error & { status?: number },
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+) {
+  // A bad request, such as broken JSON, carries a 4xx status.
+  if (error.status && error.status >= 400 && error.status < 500) {
+    sendApiError(res, error.status, 'BAD_REQUEST', 'We could not understand that request.');
+    return;
+  }
+  // Details go to the server log only, never to the browser.
+  console.error(error);
+  sendApiError(res, 500, 'SERVER_ERROR', 'Something went wrong. Please try again.');
 }
 
 function checkReviewKey(req: Request, res: Response): boolean {
@@ -618,6 +636,12 @@ async function startServer() {
     }
   });
 
+  // Any other /api/ address does not exist. Without this, the page route below
+  // would answer with HTML, which the frontend cannot read.
+  app.use('/api', (_req: Request, res: Response) => {
+    sendApiError(res, 404, 'NOT_FOUND', 'This address does not exist.');
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -635,8 +659,15 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.use(handleError);
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Data Dynamos server listening on http://localhost:${PORT}`);
+  });
+  // For example, another program is already using this port.
+  server.on('error', (error) => {
+    console.error(`Could not start the server: ${error.message}`);
+    process.exit(1);
   });
 }
 

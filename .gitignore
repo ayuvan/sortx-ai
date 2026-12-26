@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Reports and items saved while the server runs
+data/runtime-store.json
