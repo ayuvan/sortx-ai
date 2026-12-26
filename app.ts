@@ -13,6 +13,23 @@ import {
 } from './src/utils/wasteSearch.ts';
 import type { WasteCategory } from './src/data/wasteCatalog.ts';
 
+// A small, fast model. The larger one often took over 30 seconds when it was busy.
+const AI_MODEL = 'gemini-3.5-flash-lite';
+const AI_TIME_LIMIT_MS = 20_000;
+
+// Whichever finishes first wins: the work, or the timer. So nobody waits forever.
+export async function withTimeLimit<T>(work: Promise<T>, limitMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeUp = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Took too long')), limitMs);
+  });
+  try {
+    return await Promise.race([work, timeUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let aiClient: GoogleGenAI | null = null;
 function getAiClient(): GoogleGenAI {
   if (!aiClient) {
@@ -493,8 +510,8 @@ export function createApp(db: Database) {
     aiLimiter.count(ip);
 
     try {
-      const interaction = await getAiClient().interactions.create({
-        model: 'gemini-helium',
+      const request = getAiClient().interactions.create({
+        model: AI_MODEL,
         input: `Classify this waste item for a four-bin segregation system (wet/Green, dry/Blue, sanitary/Red, special/Black): "${rawItem}". Estimate realistic single-item weight and recycling/composting/disposal impact metrics.`,
         system_instruction:
           'You are SORTX, an environmental materials-recovery engineer. Classify waste items accurately into one of four bins: "dry" (Blue: clean paper, cardboard, plastic, metal, glass, dry packaging), "wet" (Green: food scraps, peels, coffee/tea waste, shells, bread, garden leaves), "sanitary" (Red: wrapped diapers, sanitary napkins, used hygiene wipes), or "special" (Black: batteries, tube lights, CFL bulbs, e-waste, chargers, expired medicines, paint/chemicals, syringes). Provide realistic, grounded per-item estimates and concise actionable preparation tips. Return strictly valid JSON matching the requested schema.',
@@ -507,7 +524,8 @@ export function createApp(db: Database) {
           schema: CLASSIFICATION_SCHEMA,
         },
         store: false,
-      });
+      }, { maxRetries: 1 });
+      const interaction = await withTimeLimit(request, AI_TIME_LIMIT_MS);
 
       const rawText = interaction.output_text?.trim();
       if (!rawText) {
@@ -555,8 +573,8 @@ export function createApp(db: Database) {
     aiLimiter.count(ip);
 
     try {
-      const interaction = await getAiClient().interactions.create({
-        model: 'gemini-helium',
+      const request = getAiClient().interactions.create({
+        model: AI_MODEL,
         input: `Classify each waste item below for a four-bin segregation system (wet/Green, dry/Blue, sanitary/Red, special/Black). Return an array with exactly ${cleanedItems.length} objects in the same order:\n${cleanedItems.map((name, i) => `${i + 1}. ${name}`).join('\n')}`,
         system_instruction:
           'You are SORTX, an environmental materials-recovery engineer. Classify every item into "dry" (Blue), "wet" (Green), "sanitary" (Red), or "special" (Black). Return strictly valid JSON array matching the schema.',
@@ -572,7 +590,8 @@ export function createApp(db: Database) {
           },
         },
         store: false,
-      });
+      }, { maxRetries: 1 });
+      const interaction = await withTimeLimit(request, AI_TIME_LIMIT_MS);
 
       const rawText = interaction.output_text?.trim();
       if (!rawText) {

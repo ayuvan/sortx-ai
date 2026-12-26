@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp, handleError, normalizeAiItem } from '../app.ts';
+import { createApp, handleError, normalizeAiItem, withTimeLimit } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
 import { isUnidentified } from '../src/utils/wasteSearch.ts';
 import { createMemoryDatabase } from './memoryDatabase.ts';
@@ -306,4 +306,10 @@ test('too many reports are blocked', async () => {
   } finally {
     fresh.close();
   }
+});
+
+test('a slow AI request is given up, and a quick one is returned', async () => {
+  const neverFinishes = new Promise(() => {});
+  await assert.rejects(withTimeLimit(neverFinishes, 20), /Took too long/);
+  assert.equal(await withTimeLimit(Promise.resolve('dry'), 1000), 'dry');
 });
