@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Context-Aware Cursor Showcase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b0d11;
+            color: #e5e7eb;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Hide default system cursor only on desktop hover inside playground zones */
+        @media (pointer: fine) {
+            .cursor-zone,
+            .cursor-zone * {
+                cursor: none !important;
+            }
+        }
+
+        /* Subtle background grid pattern for aesthetic depth */
+        .bg-grid {
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Pixelated zone retro background */
+        .pixel-grid-bg {
+            background-image:
+                linear-gradient(to right, rgba(52, 211, 153, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(52, 211, 153, 0.08) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* Difference inversion stripes */
+        .diff-stripes {
+            background: repeating-linear-gradient(
+                90deg,
+                #f8fafc 0px,
+                #f8fafc 50%,
+                #0b0d11 50%,
+                #0b0d11 100%
+            );
+        }
+
+        /* Particle layer */
+        #particle-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9998;
+            overflow: hidden;
+        }
+
+        /* Custom Cursor Root */
+        #custom-cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.18s ease;
+            will-change: transform, width, height;
+        }
+
+        #custom-cursor.visible {
+            opacity: 1;
+        }
+
+        /* Inner morphing shape */
+        #cursor-shape {
+            position: relative;
+            width: 14px;
+            height: 14px;
+            background: #ffffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition:
+                width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                height 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                border-radius 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                background 0.2s ease,
+                border 0.2s ease,
+                box-shadow 0.2s ease,
+                color 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+        }
+
+        #cursor-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            color: #0b0d11;
+            opacity: 0;
+            transform: scale(0.75);
+            transition: opacity 0.15s ease, transform 0.2s ease;
+            pointer-events: none;
+        }
+
+        /* ---------- Cursor Modes ---------- */
+
+        /* 1. Default subtle dot */
+        #custom-cursor.mode-default #cursor-shape {
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+        }
+
+        /* 2. Plum Blossom Petal */
+        #custom-cursor.mode-plum #cursor-shape {
+            width: 24px;
+            height: 24px;
+            background: linear-gradient(135deg, #fecdd3 0%, #fb7185 100%);
+            border-radius: 85% 0 85% 0;
+            box-shadow: 0 0 18px rgba(251, 113, 133, 0.55);
+        }
+
+        /* 3. Autumn Leaf */
+        #custom-cursor.mode-autumn #cursor-shape {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #fbbf24 0%, #ea580c 70%, #9a3412 100%);
+            border-radius: 90% 8% 90% 8%;
+            box-shadow: 0 0 20px rgba(234, 88, 12, 0.55);
+        }
+        #custom-cursor.mode-autumn #cursor-shape::after {
+            content: '';
+            position: absolute;
+            width: 18px;
+            height: 2px;
+            background: rgba(120, 38, 10, 0.75);
+            transform: rotate(-45deg);
+            border-radius: 999px;
+        }
+
+        /* 4. Pixelated 8-Bit Crosshair */
+        #custom-cursor.mode-pixel #cursor-shape {
+            width: 24px;
+            height: 24px;
+            background: transparent;
+            border-radius: 0;
+            border: 3px solid #34d399;
+            box-shadow:
+                0 0 0 2px #0b0d11,
+                inset 0 0 0 2px #0b0d11,
+                0 0 14px rgba(52, 211, 153, 0.65);
+        }
+        #custom-cursor.mode-pixel #cursor-shape::after {
+            content: '';
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #34d399;
+        }
+
+        /* 5. Magnetic UI Snap */
+        #custom-cursor.mode-magnetic #cursor-shape {
+            background: rgba(56, 189, 248, 0.14);
+            border: 2px solid rgba(56, 189, 248, 0.9);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+        }
+
+        /* 6. Difference Color Inversion */
+        #custom-cursor.mode-difference {
+            mix-blend-mode: difference;
+        }
+        #custom-cursor.mode-difference #cursor-shape {
+            width: 72px;
+            height: 72px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: none;
+        }
+
+        /* 7. Text / Label Pill */
+        #custom-cursor.mode-pill #cursor-shape {
+            width: auto;
+            min-width: 76px;
+            height: 34px;
+            padding: 0 14px;
+            background: #ffffff;
+            border-radius: 999px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        }
+        #custom-cursor.mode-pill #cursor-label {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Pixel font helper */
+        .font-pixel {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        /* Hide custom cursor on touch devices */
+        @media (pointer: coarse) {
+            #custom-cursor {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-grid min-h-screen">
+
+    <!-- Particle Trail Container -->
+    <div id="particle-layer"></div>
+
+    <!-- Custom Adaptive Cursor Element -->
+    <div id="custom-cursor" class="mode-default">
+        <div id="cursor-shape">
+            <span id="cursor-label"></span>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0b0d11]/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex h-2.5 w-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185]"></span>
+                    <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-white">
+                        Adaptive Cursor Showcase
+                    </h1>
+                </div>
+                <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">
+                    Move inside any playground card to preview real-time context-aware cursors.
+                </p>
+            </div>
+
+            <!-- Controls: Tracking Mode + Reset Hint -->
+            <div class="flex items-center gap-3 self-start sm:self-auto">
+                <div class="inline-flex items-center rounded-xl bg-white/5 border border-white/10 p-1">
+                    <button id="btn-lerp" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-zinc-950 transition cursor-pointer">
+                        Smooth Lerp
+                    </button>
+                    <button id="btn-instant" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer">
+                        Instant Snap
+                    </button>
+                </div>
+                <button id="btn-reset" class="px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-400 hover:text-white border border-white/10 bg-white/5 hover:bg-white/10 transition cursor-pointer" title="Clear trails & reset">
+                    Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Gallery Grid -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+            <!-- Zone 1: Plum Blossom -->
+            <section data-zone="plum"
+                class="cursor-zone group relative rounded-2xl border border-rose-300/15 bg-gradient-to-br from-[#1f131a] via-[#151015] to-[#0f0f14] p-6 h-72 flex flex-col justify-between overflow-hidden transition hover:border-rose-300/40">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-300/90 bg-rose-400/10 border border-rose-400/20 px-2.5 py-1 rounded-full">
+                        01 • Organic
+                    </span>
+                    <span class="text-lg">🌸</span>
+                </div>
+                <div class="pointer-events-none">
+                    <h2 class="text-lg font-semibold text-white">Plum Blossom Zone</h2>
+                    <p class="text-xs text-rose-100/60 mt-1 leading-relaxed">
+                        Morphs into a delicate pink petal rotating with pointer velocity and shedding fading micro-petals.
+                    </p>
+                </div>
+                <div class="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-rose-500/10 blur-2xl pointer-events-none"></div>
+            </section>
+
+            <!-- Zone 2: Autumn Leaves -->
+            <section data-zone="autumn"
+                class="cursor-zone group relative rounded-2xl border border-orange-300/15 bg-gradient-to-br from-[#21150e] via-[#16110e] to-[#0f0f14] p-6 h-72 flex flex-col justify-between overflow-hidden transition hover:border-orange-400/40">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 bg-orange-400/10 border border-orange-400/20 px-2.5 py-1 rounded-full">
+                        02 • Particles
+                    </span>
+                    <span class="text-lg">🍂</span>
+                </div>
+                <div class="pointer-events-none">
+                    <h2 class="text-lg font-semibold text-white">Autumn Leaves Zone</h2>
+                    <p class="text-xs text-amber-100/60 mt-1 leading-relaxed">
+                        Amber & russet leaf silhouette that sways naturally and trails glowing golden sparks as you glide.
+                    </p>
+                </div>
+                <div class="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-orange-500/10 blur-2xl pointer-events-none"></div>
+            </section>
+
+            <!-- Zone 3: Pixelated 8-Bit -->
+            <section data-zone="pixel"
+                class="cursor-zone pixel-grid-bg group relative rounded-2xl border border-emerald-400/20 bg-[#0d1512] p-6 h-72 flex flex-col justify-between overflow-hidden transition hover:border-emerald-400/50">
+                <div class="flex items-center justify-between">
+                    <span class="font-pixel text-[9px] uppercase text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 px-2.5 py-1.5">
+                        03 • 8-BIT
+                    </span>
+                    <span class="font-pixel text-xs text-emerald-400">GRID:16</span>
+                </div>
+                <div class="pointer-events-none">
+                    <h2 class="font-pixel text-sm text-emerald-300 leading-snug">Pixelated Zone</h2>
+                    <p class="text-xs text-emerald-100/60 mt-2 leading-relaxed">
+                        Chunky retro crosshair snapping directly to a stepped 16×16 pixel grid for crisp arcade precision.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Zone 4: Magnetic UI -->
+            <section data-zone="magnetic"
+                class="cursor-zone group relative rounded-2xl border border-sky-400/15 bg-gradient-to-br from-[#0e1722] to-[#0f1117] p-6 h-72 flex flex-col justify-between overflow-hidden transition hover:border-sky-400/40">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-300 bg-sky-400/10 border border-sky-400/20 px-2.5 py-1 rounded-full">
+                        04 • Magnetic
+                    </span>
+                    <span class="text-xs text-sky-300/70">Hover buttons</span>
+                </div>
+
+                <!-- Interactive Magnetic Targets -->
+                <div class="flex flex-wrap items-center justify-center gap-3 my-auto">
+                    <button class="magnetic-target px-5 py-2.5 rounded-xl bg-white/10 hover:bg-sky-400/20 border border-white/15 text-xs font-medium text-white transition">
+                        Explore
+                    </button>
+                    <button class="magnetic-target px-5 py-2.5 rounded-full bg-sky-500/20 hover:bg-sky-400/30 border border-sky-400/30 text-xs font-medium text-sky-200 transition">
+                        Save
+                    </button>
+                    <button class="magnetic-target px-4 py-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-medium text-zinc-200 transition">
+                        Toggle
+                    </button>
+                </div>
+
+                <div class="pointer-events-none">
+                    <h2 class="text-lg font-semibold text-white">Magnetic UI Zone</h2>
+                    <p class="text-xs text-sky-100/60 mt-1">
+                        Cursor snaps and morphs to hug the exact bounds of each rounded button.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Zone 5: Color Inversion (Difference) -->
+            <section data-zone="difference"
+                class="cursor-zone diff-stripes group relative rounded-2xl border border-white/20 p-6 h-72 flex flex-col justify-between overflow-hidden">
+                <div class="flex items-center justify-between pointer-events-none">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider bg-zinc-900 text-white px-2.5 py-1 rounded-full">
+                        05 • Blend Mode
+                    </span>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider bg-white text-zinc-900 px-2.5 py-1 rounded-full">
+                        Difference
+                    </span>
+                </div>
+
+                <div class="my-auto text-center pointer-events-none select-none">
+                    <span class="text-3xl sm:text-4xl font-bold tracking-tighter">
+                        <span class="text-zinc-950">LIGHT</span><span class="text-white">DARK</span>
+                    </span>
+                </div>
+
+                <div class="pointer-events-none flex justify-between items-end">
+                    <p class="text-[11px] font-medium text-zinc-900 bg-white/70 px-2 py-0.5 rounded">
+                        Auto-inverts
+                    </p>
+                    <p class="text-[11px] font-medium text-white bg-black/60 px-2 py-0.5 rounded">
+                        mix-blend-mode
+                    </p>
+                </div>
+            </section>
+
+            <!-- Zone 6: Text / Label Pill -->
+            <section data-zone="pill"
+                class="cursor-zone group relative rounded-2xl border border-violet-400/15 bg-gradient-to-br from-[#171224] to-[#0f1016] p-6 h-72 flex flex-col justify-between overflow-hidden transition hover:border-violet-400/40">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-violet-300 bg-violet-400/10 border border-violet-400/20 px-2.5 py-1 rounded-full">
+                        06 • Contextual
+                    </span>
+                    <span class="text-xs text-violet-300/70">Hover tiles</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 my-auto">
+                    <div data-pill="Blow Wind" class="pill-target rounded-xl border border-white/10 bg-white/5 hover:bg-violet-500/15 p-3 text-center text-xs font-medium text-zinc-200 transition">
+                        🌬️ Wind
+                    </div>
+                    <div data-pill="Inspect" class="pill-target rounded-xl border border-white/10 bg-white/5 hover:bg-violet-500/15 p-3 text-center text-xs font-medium text-zinc-200 transition">
+                        🔍 Detail
+                    </div>
+                    <div data-pill="Drag" class="pill-target rounded-xl border border-white/10 bg-white/5 hover:bg-violet-500/15 p-3 text-center text-xs font-medium text-zinc-200 transition">
+                        ✋ Reorder
+                    </div>
+                    <div data-pill="View" class="pill-target rounded-xl border border-white/10 bg-white/5 hover:bg-violet-500/15 p-3 text-center text-xs font-medium text-zinc-200 transition">
+                        👁️ Preview
+                    </div>
+                </div>
+
+                <div class="pointer-events-none">
+                    <h2 class="text-lg font-semibold text-white">Label Pill Zone</h2>
+                    <p class="text-xs text-violet-100/60 mt-1">
+                        Expands into a floating pill announcing each sub-card's action.
+                    </p>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Subtle Footer Hint -->
+        <p class="text-center text-xs text-zinc-500 mt-8">
+            Tip: Switch between <span class="text-zinc-300">Smooth Lerp</span> and <span class="text-zinc-300">Instant Snap</span> in the top bar to compare tracking feel. On touch screens, standard system gestures are preserved.
+        </p>
+    </main>
+
+    <script>
+        (function () {
+            const cursorEl = document.getElementById('custom-cursor');
+            const shapeEl = document.getElementById('cursor-shape');
+            const labelEl = document.getElementById('cursor-label');
+            const particleLayer = document.getElementById('particle-layer');
+
+            const btnLerp = document.getElementById('btn-lerp');
+            const btnInstant = document.getElementById('btn-instant');
+            const btnReset = document.getElementById('btn-reset');
+
+            // Detect touch-only devices gracefully
+            const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+
+            const state = {
+                smoothLerp: true,
+                activeZone: 'default',
+                mouseX: window.innerWidth / 2,
+                mouseY: window.innerHeight / 2,
+                curX: window.innerWidth / 2,
+                curY: window.innerHeight / 2,
+                lastX: window.innerWidth / 2,
+                lastY: window.innerHeight / 2,
+                rotation: 0,
+                lockedTarget: null,
+                particleTimer: 0
+            };
+
+            /**
+             * Sets the active cursor mode class and resets inline shape styles
+             * when leaving magnetic snapping.
+             */
+            function setMode(mode) {
+                if (state.activeZone === mode) return;
+                state.activeZone = mode;
+                cursorEl.className = `visible mode-${mode}`;
+
+                if (mode !== 'magnetic') {
+                    shapeEl.style.width = '';
+                    shapeEl.style.height = '';
+                    shapeEl.style.borderRadius = '';
+                }
+                if (mode !== 'plum' && mode !== 'autumn') {
+                    shapeEl.style.transform = 'translate(-50%, -50%)';
+                }
+            }
+
+            /**
+             * Spawns a lightweight fading micro-petal or golden spark at (x, y).
+             */
+            function spawnParticle(x, y, type) {
+                const p = document.createElement('div');
+                const size = type === 'plum' ? (5 + Math.random() * 5) : (4 + Math.random() * 4);
+                const driftX = (Math.random() - 0.5) * 40;
+                const driftY = type === 'plum' ? (24 + Math.random() * 28) : (-10 + Math.random() * 35);
+                const rot = Math.random() * 360;
+
+                p.style.position = 'fixed';
+                p.style.left = `${x}px`;
+                p.style.top = `${y}px`;
+                p.style.width = `${size}px`;
+                p.style.height = `${size}px`;
+                p.style.pointerEvents = 'none';
+                p.style.opacity = '0.9';
+                p.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+                p.style.transition = 'transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.75s ease';
+
+                if (type === 'plum') {
+                    p.style.background = Math.random() > 0.5 ? '#fda4af' : '#fecdd3';
+                    p.style.borderRadius = '85% 0 85% 0';
+                } else {
+                    p.style.background = Math.random() > 0.4 ? '#fbbf24' : '#f97316';
+                    p.style.borderRadius = '50%';
+                    p.style.boxShadow = '0 0 8px rgba(251, 191, 36, 0.8)';
+                }
+
+                particleLayer.appendChild(p);
+
+                requestAnimationFrame(() => {
+                    p.style.transform = `translate(calc(-50% + ${driftX}px), calc(-50% + ${driftY}px)) rotate(${rot + 90}deg) scale(0.3)`;
+                    p.style.opacity = '0';
+                });
+
+                setTimeout(() => p.remove(), 780);
+            }
+
+            /**
+             * Main animation loop for smooth lerp vs instant cursor tracking.
+             */
+            function tick() {
+                if (isFinePointer) {
+                    let targetX = state.mouseX;
+                    let targetY = state.mouseY;
+
+                    // Stepped 16px pixel grid snapping in Pixelated Zone
+                    if (state.activeZone === 'pixel') {
+                        targetX = Math.round(targetX / 16) * 16;
+                        targetY = Math.round(targetY / 16) * 16;
+                    }
+
+                    // Magnetic snapping to hovered button center
+                    if (state.activeZone === 'magnetic' && state.lockedTarget) {
+                        const rect = state.lockedTarget.getBoundingClientRect();
+                        targetX = rect.left + rect.width / 2;
+                        targetY = rect.top + rect.height / 2;
+                    }
+
+                    const lerpFactor = state.smoothLerp ? 0.16 : 1.0;
+                    state.curX += (targetX - state.curX) * lerpFactor;
+                    state.curY += (targetY - state.curY) * lerpFactor;
+
+                    cursorEl.style.left = `${state.curX}px`;
+                    cursorEl.style.top = `${state.curY}px`;
+
+                    // Velocity-based rotation for organic zones
+                    const vx = state.mouseX - state.lastX;
+                    const vy = state.mouseY - state.lastY;
+                    const speed = Math.hypot(vx, vy);
+
+                    if (state.activeZone === 'plum' || state.activeZone === 'autumn') {
+                        state.rotation += vx * 0.65;
+                        const sway = Math.sin(performance.now() * 0.006) * 12;
+                        shapeEl.style.transform = `translate(-50%, -50%) rotate(${state.rotation + sway}deg)`;
+
+                        if (speed > 2.5 && performance.now() - state.particleTimer > 38) {
+                            spawnParticle(state.curX, state.curY, state.activeZone);
+                            state.particleTimer = performance.now();
+                        }
+                    }
+
+                    state.lastX = state.mouseX;
+                    state.lastY = state.mouseY;
+                }
+
+                requestAnimationFrame(tick);
+            }
+
+            // Global pointer tracking
+            window.addEventListener('mousemove', (e) => {
+                state.mouseX = e.clientX;
+                state.mouseY = e.clientY;
+                cursorEl.classList.add('visible');
+            }, { passive: true });
+
+            document.addEventListener('mouseleave', () => {
+                cursorEl.classList.remove('visible');
+            });
+
+            // Zone hover listeners
+            document.querySelectorAll('.cursor-zone').forEach((zone) => {
+                const mode = zone.dataset.zone;
+                zone.addEventListener('mouseenter', () => {
+                    setMode(mode);
+                    if (mode !== 'pill') labelEl.textContent = '';
+                });
+                zone.addEventListener('mouseleave', () => {
+                    state.lockedTarget = null;
+                    setMode('default');
+                });
+            });
+
+            // Magnetic button listeners
+            document.querySelectorAll('.magnetic-target').forEach((btn) => {
+                btn.addEventListener('mouseenter', () => {
+                    const rect = btn.getBoundingClientRect();
+                    const style = window.getComputedStyle(btn);
+                    state.lockedTarget = btn;
+                    shapeEl.style.width = `${rect.width + 10}px`;
+                    shapeEl.style.height = `${rect.height + 10}px`;
+                    shapeEl.style.borderRadius = style.borderRadius;
+                });
+                btn.addEventListener('mouseleave', () => {
+                    state.lockedTarget = null;
+                    shapeEl.style.width = '';
+                    shapeEl.style.height = '';
+                    shapeEl.style.borderRadius = '';
+                });
+            });
+
+            // Label pill sub-card listeners
+            document.querySelectorAll('.pill-target').forEach((tile) => {
+                tile.addEventListener('mouseenter', () => {
+                    labelEl.textContent = tile.dataset.pill || 'View';
+                    setMode('pill');
+                });
+                tile.addEventListener('mouseleave', () => {
+                    labelEl.textContent = 'Hover Tile';
+                });
+            });
+
+            // Header toggles
+            btnLerp.addEventListener('click', () => {
+                state.smoothLerp = true;
+                btnLerp.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-zinc-950 transition cursor-pointer';
+                btnInstant.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer';
+            });
+
+            btnInstant.addEventListener('click', () => {
+                state.smoothLerp = false;
+                btnInstant.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-zinc-950 transition cursor-pointer';
+                btnLerp.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition cursor-pointer';
+            });
+
+            btnReset.addEventListener('click', () => {
+                particleLayer.innerHTML = '';
+                state.rotation = 0;
+                state.lockedTarget = null;
+                setMode('default');
+            });
+
+            tick();
+        })();
+    </script>
+</body>
+</html>
