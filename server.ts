@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp, handleError } from './app.ts';
-import { connectDatabase, withItemCache } from './db.ts';
+import { connectToSupabase, withItemCache } from './db.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +17,7 @@ const isProduction =
   (process.env.npm_lifecycle_event === 'start' && hasDistBuild);
 
 async function startServer() {
-  const db = withItemCache(connectDatabase());
+  const db = withItemCache(connectToSupabase());
   const app = createApp(db);
   // Read the items now, so the first visitor does not wait. If this fails, the first search tries again.
   db.getItems().catch((error) => console.error(`Could not read the items yet: ${error.message}`));
