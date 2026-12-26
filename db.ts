@@ -1,7 +1,7 @@
 // All Supabase calls are here. The rest of the app only sees the Database interface,
 // so tests can swap in a simple in-memory version (like a Java interface).
 import { createClient } from '@supabase/supabase-js';
-import type { GuideItem } from './src/data/guideItems.ts';
+import { INITIAL_GUIDE_ITEMS, type GuideItem } from './src/data/guideItems.ts';
 
 export type ReportType = 'missing' | 'wrong';
 export type ReportStatus = 'pending' | 'approved' | 'rejected';
@@ -67,11 +67,93 @@ export function withItemCache(db: Database, keepForMs = ITEMS_KEPT_FOR_MS): Data
   };
 }
 
+/**
+ * In-memory fallback used only when SUPABASE_URL or SUPABASE_SERVICE_KEY is not yet
+ * set in the environment (for example, in preview before Secrets are configured).
+ */
+export function createInMemoryDatabase(startItems: GuideItem[] = INITIAL_GUIDE_ITEMS): Database {
+  const items = structuredClone(startItems);
+  const reports: WasteReport[] = [];
+
+  function close(report: WasteReport, status: 'approved' | 'rejected') {
+    report.status = status;
+    report.reviewed_at = new Date().toISOString();
+  }
+
+  return {
+    async getItems() {
+      return structuredClone(items);
+    },
+    async saveItems(newItems) {
+      for (const incoming of newItems) {
+        const idx = items.findIndex((existing) => existing.id === incoming.id);
+        if (idx === -1) {
+          items.push(structuredClone(incoming));
+        } else {
+          items[idx] = structuredClone(incoming);
+        }
+      }
+    },
+    async addReport(report) {
+      const saved: WasteReport = {
+        ...report,
+        id: String(reports.length + 1),
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        reviewed_at: null,
+      };
+      reports.push(saved);
+      return structuredClone(saved);
+    },
+    async getReport(id) {
+      const found = reports.find((r) => r.id === id);
+      return found ? structuredClone(found) : null;
+    },
+    async listReports(status) {
+      return structuredClone(reports.filter((r) => r.status === status));
+    },
+    async approveReport(id, item) {
+      const report = reports.find((r) => r.id === id);
+      if (!report) return 'not_found';
+      if (report.status !== 'pending') return 'already_reviewed';
+      const index = items.findIndex((i) => i.id === item.id);
+      if (report.type === 'wrong') {
+        if (index === -1) return 'not_found';
+        if (items[index].question) return 'has_question';
+        items[index] = structuredClone(item);
+      } else {
+        if (index !== -1) return 'name_taken';
+        items.push(structuredClone(item));
+      }
+      close(report, 'approved');
+      return 'ok';
+    },
+    async rejectReport(id) {
+      const report = reports.find((r) => r.id === id && r.status === 'pending');
+      if (!report) return false;
+      close(report, 'rejected');
+      return true;
+    },
+  };
+}
+
+export function connectDatabase(): Database {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_KEY?.trim();
+  if (url && key) {
+    return connectToSupabase();
+  }
+  console.warn(
+    'SUPABASE_URL or SUPABASE_SERVICE_KEY is not set; using in-memory guide data until configured in environment secrets.'
+  );
+  return createInMemoryDatabase(INITIAL_GUIDE_ITEMS);
+}
+
 export function connectToSupabase(): Database {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_KEY;
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_KEY?.trim();
   if (!url || !key) {
-    throw new Error('SUPABASE_URL or SUPABASE_SERVICE_KEY is missing. Add both to .env, or to Environment on Render.');
+    throw new Error('SUPABASE_URL or SUPABASE_SERVICE_KEY is missing. Add both to Settings → Secrets, .env, or your deployment environment.');
   }
   // .origin drops anything after ".supabase.co", such as a copied "/rest/v1/".
   const supabase = createClient(new URL(url).origin, key, { auth: { persistSession: false } });
