@@ -5,7 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createApp, handleError } from './app.ts';
-import { connectDatabase } from './db.ts';
+import { connectDatabase, withItemCache } from './db.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +17,10 @@ const isProduction =
   (process.env.npm_lifecycle_event === 'start' && hasDistBuild);
 
 async function startServer() {
-  const app = createApp(connectDatabase());
+  const db = withItemCache(connectDatabase());
+  const app = createApp(db);
+  // Read the items now, so the first visitor does not wait. If this fails, the first search tries again.
+  db.getItems().catch((error) => console.error(`Could not read the items yet: ${error.message}`));
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -28,6 +31,9 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     if (fs.existsSync(distPath)) {
+      // The build puts a code in these file names that changes with the content,
+      // so browsers can keep them for a year without ever showing an old version.
+      app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '1y', immutable: true }));
       app.use(express.static(distPath));
       app.get('*', (_req: Request, res: Response) => {
         res.sendFile(path.join(distPath, 'index.html'));

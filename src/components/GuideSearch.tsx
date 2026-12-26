@@ -12,6 +12,25 @@ import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '..
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // the server's limit too
 
+const PHOTO_SIDE_PX = 1024; // plenty for the AI to recognise one item
+
+// Makes a phone photo much smaller, so it uploads quickly. Drawing it again also
+// drops hidden details such as where it was taken.
+async function shrinkPhoto(photo: File): Promise<File> {
+  try {
+    const image = await createImageBitmap(photo);
+    const scale = Math.min(1, PHOTO_SIDE_PX / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+    return small ? new File([small], 'photo.jpg', { type: 'image/jpeg' }) : photo;
+  } catch {
+    return photo; // the browser cannot open it, so let the server check it
+  }
+}
+
 interface GuideSearchProps {
   // The sorting page uses these to play the 3D animation.
   onFound?: (found: FoundResponse) => void;
@@ -58,19 +77,20 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
   };
 
   const handlePhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const photo = e.target.files?.[0];
+    const original = e.target.files?.[0];
     e.target.value = ''; // lets the same photo be picked again
-    if (!photo) return;
+    if (!original) return;
     setGuideResponse(null);
     setPhotoName(null);
     setReportFeedback(null);
     setQueryError(null);
-    if (photo.size > MAX_PHOTO_BYTES) {
-      setQueryError('That photo is larger than 8 MB. Please choose a smaller one.');
-      return;
-    }
     setQueryLoading(true);
     try {
+      const photo = await shrinkPhoto(original);
+      if (photo.size > MAX_PHOTO_BYTES) {
+        setQueryError('That photo is larger than 8 MB. Please choose a smaller one.');
+        return;
+      }
       const result = await searchWithPhoto(photo);
       if (!result.ok || !result.data) {
         setQueryError(result.error || 'We could not read that photo. Please type the item instead.');

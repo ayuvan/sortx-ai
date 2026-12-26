@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { buildPhotoReply, createApp, getPhotoType, handleError, normalizeAiItem, withTimeLimit } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
 import { isUnidentified } from '../src/utils/wasteSearch.ts';
+import { withItemCache } from '../db.ts';
 import { createMemoryDatabase } from './memoryDatabase.ts';
 
 const db = createMemoryDatabase(INITIAL_GUIDE_ITEMS);
@@ -365,4 +366,30 @@ test('only real photos of a sensible size are accepted', async () => {
   assertError(await sendPhoto(''), 400);
   assertError(await sendPhoto(Buffer.concat([jpegStart, Buffer.alloc(9 * 1024 * 1024)])), 400);
   assertError(await sendPhoto(jpegStart), 503); // a photo, but tests have no AI key
+});
+
+test('items are read once, then again after an approval or a failed read', async () => {
+  const memory = createMemoryDatabase(INITIAL_GUIDE_ITEMS);
+  let reads = 0;
+  let broken = true;
+  const cached = withItemCache({
+    ...memory,
+    async getItems() {
+      reads += 1;
+      if (broken) throw new Error('database is down');
+      return memory.getItems();
+    },
+  });
+
+  await assert.rejects(cached.getItems());
+  broken = false;
+  await cached.getItems();
+  await cached.getItems();
+  assert.equal(reads, 2); // the failed read, then one good read used twice
+
+  const report = await cached.addReport({ type: 'missing', item_text: 'Umbrella', item_id: null, note: '' });
+  const umbrella = { ...INITIAL_GUIDE_ITEMS[0], id: 'umbrella', name: 'Umbrella', aliases: [] };
+  assert.equal(await cached.approveReport(report.id, umbrella), 'ok');
+  assert.ok((await cached.getItems()).some((item) => item.id === 'umbrella'));
+  assert.equal(reads, 3);
 });

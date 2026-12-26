@@ -110,6 +110,42 @@ export function connectDatabase(): Database {
   return createInMemoryDatabase(INITIAL_GUIDE_ITEMS);
 }
 
+const ITEMS_KEPT_FOR_MS = 5 * 60 * 1000;
+
+// Keeps the item list in memory, so a search does not wait for the database every time.
+// Approving a report changes the items, so that clears the list and the next search reads it again.
+export function withItemCache(db: Database, keepForMs = ITEMS_KEPT_FOR_MS): Database {
+  let saved: Promise<GuideItem[]> | null = null;
+  let savedAt = 0;
+  const clear = () => {
+    saved = null;
+  };
+
+  return {
+    ...db,
+    getItems() {
+      if (saved && Date.now() - savedAt < keepForMs) return saved;
+      const reading = db.getItems();
+      saved = reading;
+      savedAt = Date.now();
+      // Never keep a failed read, or every search would fail until the time runs out.
+      reading.catch(() => {
+        if (saved === reading) clear();
+      });
+      return reading;
+    },
+    async saveItems(items) {
+      await db.saveItems(items);
+      clear();
+    },
+    async approveReport(id, item) {
+      const outcome = await db.approveReport(id, item);
+      clear();
+      return outcome;
+    },
+  };
+}
+
 export function connectToSupabase(): Database {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
