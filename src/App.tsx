@@ -13,9 +13,30 @@ function getInitialView(): SiteView {
   return 'home';
 }
 
+const SORTX_HISTORY_KEY = 'sortx_redirected_from_home';
+
+function readSortxHistory(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SORTX_HISTORY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function recordSortxHistory() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SORTX_HISTORY_KEY, '1');
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
 export default function App() {
   const [view, setView] = useState<SiteView>(getInitialView);
   const [skipWelcome, setSkipWelcome] = useState(false);
+  const [hasVisitedSortx, setHasVisitedSortx] = useState<boolean>(readSortxHistory);
   const viewRef = useRef<SiteView>(view);
   viewRef.current = view;
 
@@ -23,6 +44,10 @@ export default function App() {
     const onHashChange = () => {
       const next: SiteView = window.location.hash === '#/ai-sorter' ? 'ai-lab' : 'home';
       if (next !== viewRef.current) {
+        if (viewRef.current === 'home' && next === 'ai-lab') {
+          recordSortxHistory();
+          setHasVisitedSortx(true);
+        }
         if (viewRef.current === 'ai-lab' && next === 'home') {
           setSkipWelcome(true);
         }
@@ -34,6 +59,10 @@ export default function App() {
   }, []);
 
   const navigateTo = (next: SiteView) => {
+    if (viewRef.current === 'home' && next === 'ai-lab') {
+      recordSortxHistory();
+      setHasVisitedSortx(true);
+    }
     if (viewRef.current === 'ai-lab' && next === 'home') {
       setSkipWelcome(true);
     }
@@ -46,5 +75,11 @@ export default function App() {
     return <AiSortingLab onBackHome={() => navigateTo('home')} />;
   }
 
-  return <HomePage onLaunchAiLab={() => navigateTo('ai-lab')} skipWelcome={skipWelcome} />;
+  return (
+    <HomePage
+      onLaunchAiLab={() => navigateTo('ai-lab')}
+      skipWelcome={skipWelcome}
+      hasVisitedSortx={hasVisitedSortx}
+    />
+  );
 }

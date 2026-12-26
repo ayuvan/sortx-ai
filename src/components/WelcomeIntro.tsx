@@ -9,10 +9,10 @@ const WELCOME_QUOTES = [
 ] as const;
 
 export const WELCOME_TIMINGS = {
-  brandAtMs: 260,
-  quoteAtMs: 820,
-  exitAtMs: 2350,
-  completeAtMs: 3500,
+  brandAtMs: 550,
+  quoteAtMs: 1450,
+  exitAtMs: 4100,
+  completeAtMs: 5600,
 } as const;
 
 interface WelcomeIntroProps {
@@ -164,7 +164,7 @@ export function WelcomeIntro({ onStartReveal, onComplete }: WelcomeIntroProps) {
       data-testid="welcome-intro"
       data-phase={phase}
       aria-label="Welcome to Data Dynamos"
-      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden select-none transition-[opacity,transform,scale] duration-[1150ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden select-none transition-[opacity,transform,scale] duration-[1500ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isExiting
           ? 'opacity-0 scale-[1.03] pointer-events-none'
           : 'opacity-100 scale-100 pointer-events-auto'
