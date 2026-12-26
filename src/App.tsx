@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HomePage } from './components/HomePage';
 import { AiSortingLab } from './components/AiSortingLab';
+import { PixelCursor } from './components/PixelCursor';
 
 type SiteView = 'home' | 'ai-lab';
 
@@ -71,15 +72,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
-  if (view === 'ai-lab') {
-    return <AiSortingLab onBackHome={() => navigateTo('home')} />;
-  }
-
   return (
-    <HomePage
-      onLaunchAiLab={() => navigateTo('ai-lab')}
-      skipWelcome={skipWelcome}
-      hasVisitedSortx={hasVisitedSortx}
-    />
+    <>
+      <PixelCursor />
+      {view === 'ai-lab' ? (
+        <AiSortingLab onBackHome={() => navigateTo('home')} />
+      ) : (
+        <HomePage
+          onLaunchAiLab={() => navigateTo('ai-lab')}
+          skipWelcome={skipWelcome}
+          hasVisitedSortx={hasVisitedSortx}
+        />
+      )}
+    </>
   );
 }

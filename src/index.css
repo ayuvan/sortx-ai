@@ -758,4 +758,251 @@
   }
 }
 
+/* ── Global 8-Bit Pixelated Custom Cursor (Replicated from Reference) ── */
+@media (pointer: fine) {
+  html.pixel-cursor-active,
+  html.pixel-cursor-active body,
+  html.pixel-cursor-active body * {
+    cursor: none !important;
+  }
+}
+
+@media (pointer: coarse) {
+  #custom-cursor,
+  #fx-layer {
+    display: none !important;
+  }
+}
+
+#fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  overflow: hidden;
+}
+
+#custom-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 0.16s ease;
+}
+
+#custom-cursor.visible {
+  opacity: 1;
+}
+
+#custom-cursor.mode-pixel {
+  mix-blend-mode: normal;
+}
+
+.pixel-visual {
+  position: relative;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Chunky crosshair core */
+.pixel-crosshair {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  transition: transform 0.08s steps(2);
+}
+
+.pixel-bar-h {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  width: 24px;
+  height: 6px;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px #052e16, 3px 3px 0 0 #000000;
+}
+
+.pixel-bar-v {
+  position: absolute;
+  left: 9px;
+  top: 0;
+  width: 6px;
+  height: 24px;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px #052e16, 3px 3px 0 0 #000000;
+}
+
+.pixel-center {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  z-index: 2;
+}
+
+/* Expanding pixel corner brackets on Hover */
+.pixel-brackets {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.08s steps(2), transform 0.1s steps(2);
+  pointer-events: none;
+}
+
+.pixel-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: #22c55e;
+  border-style: solid;
+  box-shadow: 2px 2px 0 #052e16;
+}
+
+.pc-tl {
+  top: 0;
+  left: 0;
+  border-width: 4px 0 0 4px;
+}
+
+.pc-tr {
+  top: 0;
+  right: 0;
+  border-width: 4px 4px 0 0;
+}
+
+.pc-bl {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 4px 4px;
+}
+
+.pc-br {
+  bottom: 0;
+  right: 0;
+  border-width: 0 4px 4px 0;
+}
+
+#custom-cursor.mode-pixel.state-hover .pixel-brackets {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Inverted flash on Click */
+#custom-cursor.mode-pixel.state-click .pixel-bar-h,
+#custom-cursor.mode-pixel.state-click .pixel-bar-v {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #000000;
+}
+
+#custom-cursor.mode-pixel.state-click .pixel-center {
+  background: #000000;
+}
+
+#custom-cursor.mode-pixel.state-click .pixel-crosshair {
+  transform: scale(0.85);
+}
+
+/* Chunky horizontal stepped hold bar beside cursor */
+.pixel-hold-bar {
+  position: absolute;
+  left: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 68px;
+  height: 16px;
+  background: #052e16;
+  border: 3px solid #000000;
+  box-shadow: 3px 3px 0 #000000;
+  padding: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.08s steps(2);
+  display: flex;
+  gap: 2px;
+}
+
+#custom-cursor.mode-pixel.state-hold .pixel-hold-bar {
+  opacity: 1;
+}
+
+.pixel-hold-seg {
+  flex: 1;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pixel-hold-seg.filled {
+  background: #4ade80;
+}
+
+.pixel-hold-seg.filled.complete {
+  background: #facc15;
+}
+
+/* Floating 8-Bit text burst (+2x / CRIT! / CHARGED!) */
+.fx-pixel-pop {
+  position: fixed;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  color: #4ade80;
+  text-shadow: 2px 2px 0 #052e16, -1px -1px 0 #000000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: pixelPop 0.65s steps(6) forwards;
+  white-space: nowrap;
+}
+
+@keyframes pixelPop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -120px) scale(1.25);
+  }
+}
+
+/* Pixel flash block on single click */
+.fx-pixel-flash {
+  position: fixed;
+  width: 28px;
+  height: 28px;
+  border: 4px solid #ffffff;
+  background: rgba(34, 197, 94, 0.35);
+  box-shadow: 3px 3px 0 #000000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: pixelFlash 0.25s steps(3) forwards;
+}
+
+@keyframes pixelFlash {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-crosshair,
+  .pixel-brackets,
+  .pixel-hold-bar {
+    transition: none;
+  }
+}
+
+
 
