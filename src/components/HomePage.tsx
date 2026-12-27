@@ -1261,38 +1261,43 @@ export function HomePage({
                   03. Meet SORTX
                 </p>
                 <h2 className="text-3xl md:text-4xl font-bold tracking-tight leading-[1.12] mb-5">
-                  Optical precision built for real-world waste streams.
+                  Meet SortX and Its Future Plans
                 </h2>
                 <p className="text-[15px] leading-relaxed text-[#a8bab0] mb-8">
                   SORTX combines high-speed RGB imaging with near-infrared spectral analysis to classify resins, fibers, metals, glass, and organic moisture content—before directing each item cleanly into dry recovery, wet composting, sanitary, or special care.
                 </p>
 
-                <div className="space-y-5 border-t border-[#263830] pt-7">
-                  <div className="flex items-start gap-4">
-                    <ScanLine className="w-5 h-5 text-[#56a8e2] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Multi-Spectral Material Fingerprinting</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Distinguishes PET, HDPE, LDPE, and paper fibers even when labels are scuffed or crushed.
-                      </p>
+                <div className="border-t border-[#263830] pt-6">
+                  <p className="text-xs font-semibold tracking-wide text-[#52c790] mb-5">
+                    In the near future
+                  </p>
+                  <div className="space-y-5">
+                    <div className="flex items-start gap-4">
+                      <ScanLine className="w-5 h-5 text-[#56a8e2] mt-0.5 shrink-0" />
+                      <div>
+                        <h3 className="text-base font-semibold text-white">Multi-Spectral Material Fingerprinting</h3>
+                        <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
+                          Distinguishes PET, HDPE, LDPE, and paper fibers even when labels are scuffed or crushed.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <Droplets className="w-5 h-5 text-[#52c790] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Moisture &amp; Organic Detection</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Flags greasy food-soiled containers and wet biomass so dry recycling bales stay dry and valuable.
-                      </p>
+                    <div className="flex items-start gap-4">
+                      <Droplets className="w-5 h-5 text-[#52c790] mt-0.5 shrink-0" />
+                      <div>
+                        <h3 className="text-base font-semibold text-white">Moisture &amp; Organic Detection</h3>
+                        <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
+                          Flags greasy food-soiled containers and wet biomass so dry recycling bales stay dry and valuable.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <Layers className="w-5 h-5 text-[#d4a35a] mt-0.5 shrink-0" />
-                    <div>
-                      <h3 className="text-base font-semibold text-white">Continuous Impact Accounting</h3>
-                      <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
-                        Tracks per-item weight, CO₂ emissions avoided, water preserved, and finished compost yield in real time.
-                      </p>
+                    <div className="flex items-start gap-4">
+                      <Layers className="w-5 h-5 text-[#d4a35a] mt-0.5 shrink-0" />
+                      <div>
+                        <h3 className="text-base font-semibold text-white">Continuous Impact Accounting</h3>
+                        <p className="text-sm text-[#98aba0] mt-1 leading-relaxed">
+                          Tracks per-item weight, CO₂ emissions avoided, water preserved, and finished compost yield in real time.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>

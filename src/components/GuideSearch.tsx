@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Flag, HelpCircle, ImageUp, Leaf, Loader2, Recycle, Shield, Sparkles } from 'lucide-react';
 import { BIN_META, type WasteCategory, type WasteItem } from '../data/wasteCatalog';
 import {
@@ -53,6 +53,144 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
   const [queryError, setQueryError] = useState<string | null>(null);
   const [guideResponse, setGuideResponse] = useState<GuideSearchResponse | null>(null);
   const [aiFallbackLoading, setAiFallbackLoading] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const effectiveSearchFocused = isSearchFocused && !queryLoading;
+  const [glowPhase, setGlowPhase] = useState<'active' | 'completing' | 'inactive'>('active');
+  const [glowSettled, setGlowSettled] = useState(false);
+  const searchPodaRef = useRef<HTMLDivElement | null>(null);
+  const filterSpinnerRef = useRef<HTMLSpanElement | null>(null);
+  const completionTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const glowPhaseRef = useRef(glowPhase);
+  glowPhaseRef.current = glowPhase;
+
+  const clearGlowTimers = useCallback(() => {
+    if (completionTimerRef.current !== null) {
+      window.clearTimeout(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
+
+  const enterInactiveGlow = useCallback(() => {
+    if (completionTimerRef.current !== null) {
+      window.clearTimeout(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+    setGlowPhase('inactive');
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+    }
+    // Pause background spinner only after the opacity fade actually finishes.
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      if (glowPhaseRef.current === 'inactive') {
+        setGlowSettled(true);
+      }
+    }, 1200);
+  }, []);
+
+  const handleFilterBorderTransitionEnd = useCallback(
+    (e: React.TransitionEvent<HTMLDivElement>) => {
+      if (e.propertyName !== 'opacity' || e.target !== e.currentTarget) return;
+      if (glowPhaseRef.current !== 'inactive') return;
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+      setGlowSettled(true);
+    },
+    []
+  );
+
+  useEffect(() => {
+    clearGlowTimers();
+
+    if (!effectiveSearchFocused) {
+      // Blur or loading: immediately resume active glow cleanly from current opacity.
+      setGlowSettled(false);
+      setGlowPhase('active');
+      return;
+    }
+
+    // Already inactive (e.g., still typing): stay inactive.
+    if (glowPhaseRef.current === 'inactive') {
+      return;
+    }
+
+    // Respect reduced-motion where CSS animation is disabled (no iteration event fires).
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      enterInactiveGlow();
+      return;
+    }
+
+    // Let the currently running animation cycle finish before fading out smoothly.
+    setGlowSettled(false);
+    setGlowPhase('completing');
+
+    // Compute remaining time in the active CSS cycle (and any in-flight hover transition)
+    // as a reliable fallback in case animationiteration is coalesced by background throttling.
+    const cycleMs = 4000;
+    let remainingMs = cycleMs;
+    const spinnerAnims = filterSpinnerRef.current?.getAnimations?.() ?? [];
+    const spinAnim = spinnerAnims[0];
+    if (spinAnim && typeof spinAnim.currentTime === 'number') {
+      const elapsed = spinAnim.currentTime % cycleMs;
+      remainingMs = Math.max(50, cycleMs - elapsed);
+    } else if (spinnerAnims.length === 0) {
+      remainingMs = 0;
+    }
+
+    const podaAnims = searchPodaRef.current?.getAnimations?.({ subtree: true }) ?? [];
+    for (const anim of podaAnims) {
+      if (anim === spinAnim) continue;
+      if (anim.playState !== 'running') continue;
+      const timing = anim.effect?.getComputedTiming?.();
+      const endTime = typeof timing?.endTime === 'number' ? timing.endTime : 0;
+      const current = typeof anim.currentTime === 'number' ? anim.currentTime : 0;
+      const left = endTime - current;
+      if (Number.isFinite(left) && left > 0 && left <= 2500) {
+        remainingMs = Math.max(remainingMs, left);
+      }
+    }
+
+    completionTimerRef.current = window.setTimeout(() => {
+      completionTimerRef.current = null;
+      if (glowPhaseRef.current === 'completing') {
+        enterInactiveGlow();
+      }
+    }, Math.ceil(remainingMs) + 40);
+
+    return () => {
+      clearGlowTimers();
+    };
+  }, [effectiveSearchFocused, clearGlowTimers, enterInactiveGlow]);
+
+  useEffect(() => clearGlowTimers, [clearGlowTimers]);
+
+  const handleSpinnerIteration = useCallback(() => {
+    if (glowPhaseRef.current !== 'completing') return;
+    // If a hover sweep transition is still mid-flight, let the calculated fallback finish it.
+    const spinAnim = filterSpinnerRef.current?.getAnimations?.()?.[0];
+    const podaAnims = searchPodaRef.current?.getAnimations?.({ subtree: true }) ?? [];
+    const hasRunningTransition = podaAnims.some((anim) => {
+      if (anim === spinAnim || anim.playState !== 'running') return false;
+      if (typeof CSSTransition !== 'undefined' && !(anim instanceof CSSTransition)) return false;
+      const timing = anim.effect?.getComputedTiming?.();
+      const endTime = typeof timing?.endTime === 'number' ? timing.endTime : 0;
+      const current = typeof anim.currentTime === 'number' ? anim.currentTime : 0;
+      return Number.isFinite(endTime) && endTime > 0 && endTime < 3000 && endTime - current > 60;
+    });
+    if (!hasRunningTransition) {
+      enterInactiveGlow();
+    }
+  }, [enterInactiveGlow]);
 
   // Report inline form state
   const [reportOpen, setReportOpen] = useState(false);
@@ -225,7 +363,16 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
       >
         <div className="sortx-search-wrap">
           <div className="sortx-search-grid" aria-hidden="true" />
-          <div className="sortx-search-poda">
+          <div
+            ref={searchPodaRef}
+            className={`sortx-search-poda${effectiveSearchFocused ? ' is-input-focused' : ''}${
+              glowPhase === 'completing' ? ' is-glow-completing' : ''
+            }${glowPhase === 'inactive' ? ' is-glow-inactive' : ''}${
+              glowSettled ? ' is-glow-settled' : ''
+            }`}
+            data-search-focused={effectiveSearchFocused ? 'true' : 'false'}
+            data-glow-state={glowPhase}
+          >
             <div className="sortx-search-glow" aria-hidden="true" />
             <div className="sortx-search-dark-bg" aria-hidden="true" />
             <div className="sortx-search-dark-bg" aria-hidden="true" />
@@ -243,6 +390,8 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
                 type="text"
                 maxLength={80}
                 value={queryInput}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
                 onChange={(e) => {
                   setQueryInput(e.target.value);
                   if (queryError) setQueryError(null);
@@ -312,7 +461,17 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
                 data-testid="photo-input"
                 className="hidden"
               />
-              <div className="sortx-search-filter-border" aria-hidden="true" />
+              <div
+                className="sortx-search-filter-border"
+                aria-hidden="true"
+                onTransitionEnd={handleFilterBorderTransitionEnd}
+              >
+                <span
+                  ref={filterSpinnerRef}
+                  className="sortx-search-filter-spin"
+                  onAnimationIteration={handleSpinnerIteration}
+                />
+              </div>
               <div className="group absolute top-[8px] right-[8px] z-[4]">
                 <div className="sortx-search-upload-btn-inner">
                   <button

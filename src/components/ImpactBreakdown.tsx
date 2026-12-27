@@ -94,11 +94,6 @@ function UnavailableMetricBlock({ reason }: { reason: MetricUnavailableReason })
   );
 }
 
-function formatFactorCell(value: number | null, decimals: number, suffix = ''): string {
-  if (value === null) return 'Unavailable';
-  return `${value.toFixed(decimals)}${suffix}`;
-}
-
 function splitFormattedWeight(grams: number): { value: string; unit: string } {
   const formatted = formatWeight(grams).trim();
   const idx = formatted.indexOf(' ');
@@ -111,6 +106,8 @@ function splitFormattedWeight(grams: number): { value: string; unit: string } {
 
 function DeveloperCard({
   id,
+  indexLabel,
+  badge,
   title,
   subtitle,
   icon,
@@ -120,6 +117,8 @@ function DeveloperCard({
   children,
 }: {
   id: DevSectionId;
+  indexLabel: string;
+  badge?: string;
   title: string;
   subtitle: string;
   icon: ReactNode;
@@ -129,23 +128,36 @@ function DeveloperCard({
   children: ReactNode;
 }) {
   return (
-    <div
+    <section
+      id={`dev-section-${id}`}
       data-testid={testId ?? `dev-card-${id}`}
-      className="rounded-2xl border border-white/[0.08] bg-[#0d1914]/82 backdrop-blur-sm overflow-hidden transition-colors hover:border-white/[0.14]"
+      className="scroll-mt-24 rounded-2xl border border-white/[0.08] bg-[#0d1914]/82 backdrop-blur-sm overflow-hidden transition-colors hover:border-white/[0.15]"
     >
       <button
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={expanded}
         data-testid={`dev-card-toggle-${id}`}
-        className="w-full px-6 py-4.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer"
+        className="w-full px-5 sm:px-6 py-4.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer"
       >
         <div className="flex items-start gap-3.5 min-w-0">
-          <span className="text-[#5cd69d] shrink-0 mt-0.5">{icon}</span>
+          <div className="flex items-center gap-2 shrink-0 mt-0.5">
+            <span className="font-mono text-[11px] font-semibold tracking-wider text-[#5cd69d]/90 tabular-nums">
+              {indexLabel}
+            </span>
+            <span className="text-[#5cd69d]">{icon}</span>
+          </div>
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-[15px] font-semibold text-[var(--color-lab-ink)] tracking-tight">
-              {title}
-            </h3>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h3 className="font-display text-sm sm:text-[15px] font-semibold text-[var(--color-lab-ink)] tracking-tight">
+                {title}
+              </h3>
+              {badge && (
+                <span className="font-mono text-[10px] font-medium text-[#8ea69b] bg-white/[0.04] border border-white/[0.08] rounded-md px-1.5 py-0.5 whitespace-nowrap">
+                  {badge}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[var(--color-lab-muted)] mt-0.5 leading-relaxed">
               {subtitle}
             </p>
@@ -160,12 +172,12 @@ function DeveloperCard({
       {expanded && (
         <div
           data-testid={`dev-card-body-${id}`}
-          className="px-6 pb-6 pt-5 border-t border-white/[0.06] text-xs text-[var(--color-lab-muted)]"
+          className="min-w-0 px-5 sm:px-6 pb-6 pt-5 border-t border-white/[0.06] text-xs text-[var(--color-lab-muted)]"
         >
           {children}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -199,68 +211,188 @@ function DeveloperDashboard({
     });
   };
 
+  const jumpToSection = (id: DevSectionId) => {
+    setOpenSections((prev) => ({ ...prev, [id]: true }));
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      document.getElementById(`dev-section-${id}`)?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+        block: 'start',
+      });
+    });
+  };
+
+  const navItems: { id: DevSectionId; num: string; label: string }[] = [
+    { id: 'overview', num: '01', label: 'Overview' },
+    { id: 'formulas', num: '02', label: 'Formulas & Constants' },
+    { id: 'factors', num: '03', label: 'Emission Factors' },
+    { id: 'assumptions', num: '04', label: 'Assumptions' },
+    { id: 'sources', num: '05', label: 'Sources' },
+    { id: 'ledger', num: '06', label: 'Item Ledger' },
+  ];
+
+  const modelConstants = [
+    {
+      symbol: 'SHORT_TON_KG',
+      value: `${SHORT_TON_KG.toFixed(5)} kg`,
+      unit: 'kg / short ton',
+      role: 'Converts U.S. EPA WARM v16 short-ton factors into metric per-kg basis.',
+    },
+    {
+      symbol: 'MMBTU_TO_KWH',
+      value: `${MMBTU_TO_KWH.toFixed(5)} kWh`,
+      unit: 'kWh / MMBtu',
+      role: 'Converts primary thermal energy savings from MMBtu into kilowatt-hours.',
+    },
+    {
+      symbol: 'passengerVehicleKgCo2ePerKm',
+      value: `${EPA_EQUIVALENCY_FACTORS.passengerVehicleKgCo2ePerKm}`,
+      unit: 'kg CO₂e / km',
+      role: 'EPA driving equivalency factor used for CO₂e avoided comparisons.',
+    },
+    {
+      symbol: 'smartphoneChargeKwh',
+      value: `${EPA_EQUIVALENCY_FACTORS.smartphoneChargeKwh}`,
+      unit: 'kWh / charge',
+      role: 'U.S. DOE daily smartphone charge cycle equivalency factor.',
+    },
+    {
+      symbol: 'IPCC_CH4_DEFAULTS.docf',
+      value: `${IPCC_CH4_DEFAULTS.docf}`,
+      unit: 'fraction',
+      role: 'Fraction of degradable organic carbon (DOC) decomposing anaerobically.',
+    },
+    {
+      symbol: 'IPCC_CH4_DEFAULTS.mcf',
+      value: `${IPCC_CH4_DEFAULTS.mcf}`,
+      unit: 'factor',
+      role: 'Methane Correction Factor for unmanaged deep disposal sites (>5 m).',
+    },
+    {
+      symbol: 'IPCC_CH4_DEFAULTS.f',
+      value: `${IPCC_CH4_DEFAULTS.f}`,
+      unit: 'fraction',
+      role: 'Volume fraction of CH₄ in generated landfill gas.',
+    },
+    {
+      symbol: 'IPCC_CH4_DEFAULTS.ox',
+      value: `${IPCC_CH4_DEFAULTS.ox}`,
+      unit: 'factor',
+      role: 'Oxidation factor assumed for unmanaged disposal sites (no gas capture).',
+    },
+    {
+      symbol: 'IPCC_CH4_DEFAULTS.cToCh4Ratio',
+      value: `${IPCC_CH4_DEFAULTS.cToCh4Ratio.toFixed(4)} (16/12)`,
+      unit: 'mass ratio',
+      role: 'Stoichiometric molecular weight ratio converting carbon to methane (CH₄).',
+    },
+  ];
+
+  const renderFactorNum = (
+    value: number | null,
+    decimals: number,
+    activeClass: string,
+    suffix = ''
+  ) => {
+    if (value === null) {
+      return <span className="text-[#698076] font-sans text-[10px]">Unavailable</span>;
+    }
+    return <span className={activeClass}>{`${value.toFixed(decimals)}${suffix}`}</span>;
+  };
+
   return (
     <div data-testid="impact-developer-mode" className="sortx-profile-fade space-y-5">
-      {/* Live Session Calculation Coverage Strip */}
-      <div className="px-5 py-4 rounded-2xl border border-white/[0.08] bg-[#0b1713]/82 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap items-center gap-x-5 gap-y-2.5 text-[11px] font-mono">
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">Items</span>
-            <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
-              {summary.totalItems} recorded
-            </span>
+      {/* Live Session Calculation Coverage Strip + Section Index */}
+      <div className="rounded-2xl border border-white/[0.08] bg-[#0b1713]/82 backdrop-blur-sm overflow-hidden">
+        <div className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap items-center gap-x-6 gap-y-3 text-[11px] font-mono">
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">Items</span>
+              <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
+                {summary.totalItems} recorded
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">Est. Mass</span>
+              <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
+                ~{formatWeight(summary.totalWeightGrams)}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">CO₂e Factor</span>
+              <span className="text-[#7de0b1] font-semibold tabular-nums">
+                {summary.co2AvoidedKg.modeledCount}/{summary.totalItems} modeled
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">Energy Factor</span>
+              <span className="text-[#79bef0] font-semibold tabular-nums">
+                {summary.energySavedKwh.modeledCount}/{summary.totalItems} modeled
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">Water Factor</span>
+              <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
+                {summary.waterSavedLiters.modeledCount}/{summary.totalItems} modeled
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">Compost Factor</span>
+              <span className="text-[#7de0b1] font-semibold tabular-nums">
+                {summary.compostYieldGrams.modeledCount}/{summary.totalItems} modeled
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--color-lab-muted)] block font-sans mb-0.5">CH₄ Factor</span>
+              <span className="text-[#e6c886] font-semibold tabular-nums">
+                {summary.methanePreventedGrams.modeledCount}/{summary.totalItems} modeled
+              </span>
+            </div>
           </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">Est. Mass</span>
-            <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
-              ~{formatWeight(summary.totalWeightGrams)}
-            </span>
-          </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">CO₂e Factor</span>
-            <span className="text-[#7de0b1] font-semibold tabular-nums">
-              {summary.co2AvoidedKg.modeledCount}/{summary.totalItems} modeled
-            </span>
-          </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">Energy Factor</span>
-            <span className="text-[#79bef0] font-semibold tabular-nums">
-              {summary.energySavedKwh.modeledCount}/{summary.totalItems} modeled
-            </span>
-          </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">Water Factor</span>
-            <span className="text-[var(--color-lab-ink)] font-semibold tabular-nums">
-              {summary.waterSavedLiters.modeledCount}/{summary.totalItems} modeled
-            </span>
-          </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">Compost Factor</span>
-            <span className="text-[#7de0b1] font-semibold tabular-nums">
-              {summary.compostYieldGrams.modeledCount}/{summary.totalItems} modeled
-            </span>
-          </div>
-          <div>
-            <span className="text-[var(--color-lab-muted)] block font-sans">CH₄ Factor</span>
-            <span className="text-[#e6c886] font-semibold tabular-nums">
-              {summary.methanePreventedGrams.modeledCount}/{summary.totalItems} modeled
-            </span>
-          </div>
+
+          <button
+            type="button"
+            data-testid="dev-toggle-all-btn"
+            onClick={() => setAllSections(!allExpanded)}
+            className="px-3.5 py-1.5 text-xs font-medium rounded-lg border border-white/[0.12] bg-white/[0.04] text-[#9fe5c2] hover:text-white hover:border-[#4c7161] hover:bg-white/[0.07] transition-colors whitespace-nowrap shrink-0 self-start lg:self-center cursor-pointer"
+          >
+            {allExpanded ? 'Collapse all' : 'Expand all'}
+          </button>
         </div>
 
-        <button
-          type="button"
-          data-testid="dev-toggle-all-btn"
-          onClick={() => setAllSections(!allExpanded)}
-          className="px-3.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--color-lab-border)] bg-[var(--color-lab-surface-elevated)] text-[#9fe5c2] hover:text-white hover:border-[#4c7161] transition-colors whitespace-nowrap shrink-0 self-start lg:self-center cursor-pointer"
+        {/* Quick Technical Index Navigation */}
+        <nav
+          aria-label="Technical breakdown sections"
+          className="px-5 py-2.5 border-t border-white/[0.06] bg-black/20 flex items-center gap-2 overflow-x-auto"
         >
-          {allExpanded ? 'Collapse all' : 'Expand all'}
-        </button>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#728c80] shrink-0 pr-1">
+            Jump to
+          </span>
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => jumpToSection(item.id)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors border cursor-pointer ${
+                openSections[item.id]
+                  ? 'border-[#3a6b55] bg-[#143025]/70 text-[#b6ebd2] hover:text-white'
+                  : 'border-white/[0.07] bg-transparent text-[#8ea69b] hover:text-white hover:border-white/[0.18]'
+              }`}
+            >
+              <span className="font-mono text-[10px] text-[#5cd69d]/85 mr-1.5">{item.num}</span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
       </div>
 
-      {/* 1. Methodology Overview & Anti-Double Counting */}
+      {/* 01. Methodology Overview & Anti-Double Counting */}
       <DeveloperCard
         id="overview"
+        indexLabel="01"
+        badge="2 core rules"
         title="How Environmental Impact Metrics Are Calculated"
         subtitle="Estimated vs. physically measured values, separate physical indicators, and anti-double-counting rules."
         icon={<BookOpen className="w-4 h-4" />}
@@ -270,11 +402,18 @@ function DeveloperDashboard({
       >
         <div className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1.5">
-              <p className="font-semibold text-[var(--color-lab-ink)]">
+            <div className="relative overflow-hidden p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-2">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+              />
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#7de0b1]">
+                01.A · Data Basis
+              </p>
+              <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
                 Estimated vs. Physically Measured Values
               </p>
-              <p className="leading-relaxed">
+              <p className="leading-relaxed text-[#9eb5aa]">
                 Only the <strong className="text-[var(--color-lab-ink)]">sorted item count</strong>{' '}
                 is directly recorded during your session. Item masses use typical single-item
                 reference weights (unless you provide custom weights via JSON upload), and all
@@ -284,11 +423,18 @@ function DeveloperDashboard({
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1.5">
-              <p className="font-semibold text-[var(--color-lab-ink)]">
+            <div className="relative overflow-hidden p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-2">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#52c790]/45 to-transparent"
+              />
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#7de0b1]">
+                01.B · Accounting Rule
+              </p>
+              <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
                 Avoiding Double Counting &amp; Unavailable Factors
               </p>
-              <p className="leading-relaxed">
+              <p className="leading-relaxed text-[#9eb5aa]">
                 <strong className="text-[var(--color-lab-ink)]">CO₂e Avoided</strong>,{' '}
                 <strong className="text-[var(--color-lab-ink)]">Energy Saved</strong>,{' '}
                 <strong className="text-[var(--color-lab-ink)]">Water Preserved</strong>,{' '}
@@ -304,274 +450,478 @@ function DeveloperDashboard({
             </div>
           </div>
 
-          <p className="flex items-start gap-2 text-[11px] text-[var(--color-lab-muted)] px-1">
-            <Info className="w-3.5 h-3.5 text-[#52c790] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#10241b]/65 border border-[#2c5944]/60 text-[11px] text-[#b4c9be] leading-relaxed">
+            <Info className="w-4 h-4 text-[#52c790] shrink-0 mt-0.5" />
             <span>
               Each metric is tracked separately to avoid double counting: avoided landfill methane
               (CH₄) and manufacturing energy savings are already reflected inside lifecycle CO₂e
               Avoided and should not be summed together.
             </span>
-          </p>
+          </div>
         </div>
       </DeveloperCard>
 
-      {/* 2. Calculation Formulas, Mass Estimation & Units */}
+      {/* 02. Calculation Formulas, Mass Estimation & Model Constants */}
       <DeveloperCard
         id="formulas"
+        indexLabel="02"
+        badge="6 equations · 9 constants"
         title="Calculation Formulas, Mass Estimation & Methodologies"
         subtitle="Exact equations and conversion constants for CO₂e, energy, water, compost yield, mass, and landfill CH₄."
         icon={<Calculator className="w-4 h-4" />}
         expanded={openSections.formulas}
         onToggle={toggleSection}
       >
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              CO₂e Avoided (kg CO₂e)
-            </p>
-            <p className="font-mono text-[11px] text-[#9bd6b9]">
-              mass_kg × WARM_net × (1000 / {SHORT_TON_KG.toFixed(2)})
-            </p>
-            <p className="mt-1.5 leading-relaxed">
-              Net lifecycle GHG reduction (Recycling or Composting minus Landfilling) converted
-              from MTCO₂e/short ton to kg CO₂e/kg. Driving comparison uses{' '}
-              {EPA_EQUIVALENCY_FACTORS.passengerVehicleKgCo2ePerKm} kg CO₂e/km.
-            </p>
+        <div className="space-y-7">
+          {/* Subsection 02.A: Core Calculation Equations */}
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+              <h4 className="text-xs font-semibold text-[#edf5f1] tracking-wide uppercase">
+                02.A · Core Calculation Equations
+              </h4>
+              <span className="text-[11px] text-[#7c958a]">Formulas separated from notes</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    CO₂e Avoided
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#3bc283]/10 border border-[#3bc283]/25 text-[#7de0b1] shrink-0">
+                    kg CO₂e
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-[#52c790] overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#9bd6b9] whitespace-nowrap">
+                    mass_kg × WARM_net × (1000 / {SHORT_TON_KG.toFixed(2)})
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    Net lifecycle GHG reduction (Recycling or Composting minus Landfilling)
+                    converted from MTCO₂e/short ton to kg CO₂e/kg. Driving comparison uses{' '}
+                    {EPA_EQUIVALENCY_FACTORS.passengerVehicleKgCo2ePerKm} kg CO₂e/km.
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    Primary Energy Saved
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#56a8e2]/10 border border-[#56a8e2]/25 text-[#79bef0] shrink-0">
+                    kWh
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-[#56a8e2] overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#79bef0] whitespace-nowrap">
+                    mass_kg × WARM_MMBtu × ({MMBTU_TO_KWH.toFixed(2)} / {SHORT_TON_KG.toFixed(2)})
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    Primary thermal energy offset vs. virgin manufacturing (MMBtu/short ton →
+                    kWh/kg). Aerobic composting has no net energy saving. Phone comparison uses{' '}
+                    {EPA_EQUIVALENCY_FACTORS.smartphoneChargeKwh} kWh/charge (U.S. DOE).
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    Water Preserved
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#7cd4e8]/10 border border-[#7cd4e8]/25 text-[#9bd8e6] shrink-0">
+                    L
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-[#7cd4e8] overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#dcebe4] whitespace-nowrap">
+                    mass_kg × W_material (L/kg)
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    Applied only where process-water LCA factors are documented: paper (26.5 L/kg),
+                    rigid plastics PET/HDPE/PP (5.7 L/kg), and glass (1.3 L/kg). Excludes household
+                    rinsing water; unavailable for metals, organics, sanitary, and special waste.
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    Compost Yield
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#3bc283]/10 border border-[#3bc283]/25 text-[#7de0b1] shrink-0">
+                    g or kg
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-[#52c790] overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#9bd6b9] whitespace-nowrap">
+                    wet_mass_g × yield_ratio
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    Finished aerobic compost retains 30%–50% of wet feedstock mass after moisture
+                    evaporation and microbial CO₂ respiration (modeled conservatively at 35% for
+                    food organics and 40% for yard leaves).
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    Mass Estimation Methodology
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.12] text-[#dcebe4] shrink-0">
+                    g / kg
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-white/40 overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#dcebe4] whitespace-nowrap">
+                    mass_kg = item_weight_g / 1000
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    Catalog items use typical single-item reference weights in grams. Batch JSON
+                    uploads may override weights with custom gram values. No mass is extrapolated
+                    beyond recorded session items.
+                  </p>
+                </div>
+              </div>
+
+              <div className="min-w-0 p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                    Landfill Methane Prevented
+                  </p>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#e6b84c]/10 border border-[#e6b84c]/25 text-[#edd18a] shrink-0">
+                    g CH₄
+                  </span>
+                </div>
+                <div className="w-full min-w-0 px-3.5 py-2.5 rounded-lg bg-[#050c09] border border-white/[0.07] border-l-2 border-l-[#e6b84c] overflow-x-auto">
+                  <code className="font-mono text-[11px] text-[#e6c886] whitespace-nowrap">
+                    mass_kg × 1000 × DOC × DOCf ({IPCC_CH4_DEFAULTS.docf}) × MCF ({IPCC_CH4_DEFAULTS.mcf}) × F ({IPCC_CH4_DEFAULTS.f}) × (16 / 12)
+                  </code>
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f897e] mb-1">
+                    Explanation
+                  </p>
+                  <p className="leading-relaxed text-[#9eb5aa]">
+                    IPCC 2006 Vol. 5 Tier 1 stoichiometric methane potential for diverting
+                    biodegradable waste from unmanaged deep municipal dumpsites (&gt;5 m, no
+                    landfill gas capture, OX = 0). Uses wet-weight DOC defaults: 15% food waste,
+                    20% yard waste, 40% paper/cardboard; 0% for inert plastics, metals, glass, and
+                    mineral eggshells. Reported separately — do not add to CO₂e Avoided.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              Primary Energy Saved (kWh)
-            </p>
-            <p className="font-mono text-[11px] text-[#79bef0]">
-              mass_kg × WARM_MMBtu × ({MMBTU_TO_KWH.toFixed(2)} / {SHORT_TON_KG.toFixed(2)})
-            </p>
-            <p className="mt-1.5 leading-relaxed">
-              Primary thermal energy offset vs. virgin manufacturing (MMBtu/short ton → kWh/kg).
-              Aerobic composting has no net energy saving. Phone comparison uses{' '}
-              {EPA_EQUIVALENCY_FACTORS.smartphoneChargeKwh} kWh/charge (U.S. DOE).
-            </p>
-          </div>
+          {/* Subsection 02.B: Conversion Constants & Model Parameters */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+              <h4 className="text-xs font-semibold text-[#edf5f1] tracking-wide uppercase">
+                02.B · Conversion Constants &amp; Model Parameters
+              </h4>
+              <span className="font-mono text-[10px] text-[#7c958a]">impactFactors.ts</span>
+            </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              Water Preserved (L)
-            </p>
-            <p className="font-mono text-[11px] text-[var(--color-lab-ink)]">
-              mass_kg × W_material (L/kg)
-            </p>
-            <p className="mt-1.5 leading-relaxed">
-              Applied only where process-water LCA factors are documented: paper (26.5 L/kg),
-              rigid plastics PET/HDPE/PP (5.7 L/kg), and glass (1.3 L/kg). Excludes household
-              rinsing water; unavailable for metals, organics, sanitary, and special waste.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              Compost Yield (g or kg)
-            </p>
-            <p className="font-mono text-[11px] text-[#9bd6b9]">wet_mass_g × yield_ratio</p>
-            <p className="mt-1.5 leading-relaxed">
-              Finished aerobic compost retains 30%–50% of wet feedstock mass after moisture
-              evaporation and microbial CO₂ respiration (modeled conservatively at 35% for food
-              organics and 40% for yard leaves).
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              Mass Estimation Methodology (g / kg)
-            </p>
-            <p className="font-mono text-[11px] text-[#9bd6b9]">mass_kg = item_weight_g / 1000</p>
-            <p className="mt-1.5 leading-relaxed">
-              Catalog items use typical single-item reference weights in grams. Batch JSON uploads
-              may override weights with custom gram values. No mass is extrapolated beyond recorded
-              session items.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)]">
-            <p className="font-semibold text-[var(--color-lab-ink)] mb-1">
-              Landfill Methane Prevented (g CH₄)
-            </p>
-            <p className="font-mono text-[11px] text-[#e6c886]">
-              mass_kg × 1000 × DOC × DOCf ({IPCC_CH4_DEFAULTS.docf}) × MCF ({IPCC_CH4_DEFAULTS.mcf}) × F ({IPCC_CH4_DEFAULTS.f}) × (16 / 12)
-            </p>
-            <p className="mt-1.5 leading-relaxed">
-              IPCC 2006 Vol. 5 Tier 1 stoichiometric methane potential for diverting biodegradable
-              waste from unmanaged deep municipal dumpsites (&gt;5 m, no landfill gas capture, OX =
-              0). Uses wet-weight DOC defaults: 15% food waste, 20% yard waste, 40%
-              paper/cardboard; 0% for inert plastics, metals, glass, and mineral eggshells. Reported
-              separately — do not add to CO₂e Avoided.
-            </p>
+            <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+              <table className="w-full text-left border-collapse min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-[#08120d] text-[10px] uppercase tracking-wider font-semibold text-[#8ea69b]">
+                    <th className="py-2.5 px-4">Constant / Parameter</th>
+                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Value</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap">Unit</th>
+                    <th className="py-2.5 px-4">Role in Calculation</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-[11px]">
+                  {modelConstants.map((c, idx) => (
+                    <tr
+                      key={c.symbol}
+                      className={idx % 2 === 0 ? 'bg-[#0b1612]/65' : 'bg-[#09130f]/45'}
+                    >
+                      <td className="py-2.5 px-4 font-mono text-[#d8ebe2] whitespace-nowrap">
+                        {c.symbol}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#7de0b1] whitespace-nowrap">
+                        {c.value}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono text-[#8ea69b] whitespace-nowrap">
+                        {c.unit}
+                      </td>
+                      <td className="py-2.5 px-4 text-[#9eb5aa] leading-relaxed">{c.role}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </DeveloperCard>
 
-      {/* 3. Emission & Material-Specific Factor Table */}
+      {/* 03. Emission & Material-Specific Factor Table */}
       <DeveloperCard
         id="factors"
+        indexLabel="03"
+        badge={`${METHODOLOGY_FACTOR_LIST.length} profiles`}
         title="Emission Factors & Reference Values (Per 1 kg Segregated)"
         subtitle="Complete material profile matrix used directly by calculateItemImpact() and calculateImpactSummary()."
         icon={<Table2 className="w-4 h-4" />}
         expanded={openSections.factors}
         onToggle={toggleSection}
       >
-        <div className="space-y-3">
-          <p className="text-[11px] text-[var(--color-lab-muted)] leading-relaxed">
-            Cells marked <strong className="text-[var(--color-lab-ink)]">Unavailable</strong> or{' '}
-            <strong className="text-[var(--color-lab-ink)]">N/A</strong> reflect non-eligible waste
-            streams, missing published material-specific factors, or insufficient material subtype
-            detail—see each row&apos;s Basis &amp; Assumptions note.
-          </p>
-          <div className="overflow-x-auto rounded-lg border border-[var(--color-lab-border)]">
-            <table className="w-full text-left border-collapse min-w-[880px]">
+        <div className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#9eb5aa]">
+            <p className="leading-relaxed">
+              Cells marked <strong className="text-[var(--color-lab-ink)]">Unavailable</strong> or{' '}
+              <strong className="text-[var(--color-lab-ink)]">N/A</strong> reflect non-eligible
+              waste streams, missing published material-specific factors, or insufficient material
+              subtype detail—see each row&apos;s Basis &amp; Assumptions note.
+            </p>
+            <span className="lg:hidden font-mono text-[10px] text-[#7c958a] shrink-0 sm:pl-4">
+              Scroll horizontally on small screens →
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+            <table className="w-full text-left border-collapse min-w-[920px]">
               <thead>
-                <tr className="border-b border-[var(--color-lab-border)] bg-[#0b1310] text-[11px] font-medium text-[var(--color-lab-muted)]">
-                  <th className="py-2.5 px-3.5 min-w-[170px]">Material Profile</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">CO₂e (kg/kg)</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Energy (kWh/kg)</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Water (L/kg)</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">Compost</th>
-                  <th className="py-2.5 px-3 text-right whitespace-nowrap">CH₄ (g/kg)</th>
-                  <th className="py-2.5 px-3.5 min-w-[300px]">Basis &amp; Assumptions</th>
+                <tr className="border-b border-white/[0.08] bg-[#08120d] text-[10px] uppercase tracking-wider font-semibold text-[#8ea69b]">
+                  <th className="sticky left-0 z-10 bg-[#08120d] py-3 px-4 min-w-[190px] border-r border-white/[0.06]">
+                    Material Profile
+                  </th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">CO₂e (kg/kg)</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Energy (kWh/kg)</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Water (L/kg)</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Compost</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">CH₄ (g/kg)</th>
+                  <th className="py-3 px-4 min-w-[320px]">Basis &amp; Assumptions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-lab-border)] text-[11px]">
-                {METHODOLOGY_FACTOR_LIST.map((factor) => (
-                  <tr key={factor.id} className="bg-[#0e1814]/60 align-top">
-                    <td className="py-2.5 px-3.5 font-medium text-[var(--color-lab-ink)]">
-                      {factor.label}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap text-[#7de0b1]">
-                      {formatFactorCell(factor.co2AvoidedKgPerKg, 3)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap text-[#79bef0]">
-                      {formatFactorCell(factor.energySavedKwhPerKg, 2)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap text-[var(--color-lab-ink)]">
-                      {formatFactorCell(factor.waterSavedLitersPerKg, 1)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap text-[#7de0b1]">
-                      {factor.compostYieldRatio !== null
-                        ? `${Math.round(factor.compostYieldRatio * 100)}%`
-                        : 'N/A'}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap text-[#e6c886]">
-                      {formatFactorCell(factor.methanePreventedGramsPerKg, 1)}
-                    </td>
-                    <td className="py-2.5 px-3.5 text-[var(--color-lab-muted)] leading-relaxed min-w-[300px]">
-                      {factor.methodologyNote}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-white/[0.06] text-[11px]">
+                {METHODOLOGY_FACTOR_LIST.map((factor, idx) => {
+                  const rowBg = idx % 2 === 0 ? 'bg-[#0b1612]/80' : 'bg-[#09130f]/80';
+                  return (
+                    <tr
+                      key={factor.id}
+                      className={`${rowBg} hover:bg-[#14261f]/80 transition-colors align-top`}
+                    >
+                      <td
+                        className={`sticky left-0 z-[1] ${rowBg} py-3 px-4 font-medium text-[var(--color-lab-ink)] border-r border-white/[0.06]`}
+                      >
+                        {factor.label}
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        {renderFactorNum(factor.co2AvoidedKgPerKg, 3, 'text-[#7de0b1]')}
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        {renderFactorNum(factor.energySavedKwhPerKg, 2, 'text-[#79bef0]')}
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        {renderFactorNum(factor.waterSavedLitersPerKg, 1, 'text-[#dcebe4]')}
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        {factor.compostYieldRatio !== null ? (
+                          <span className="text-[#7de0b1]">
+                            {Math.round(factor.compostYieldRatio * 100)}%
+                          </span>
+                        ) : (
+                          <span className="text-[#698076] font-sans text-[10px]">N/A</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        {renderFactorNum(factor.methanePreventedGramsPerKg, 1, 'text-[#e6c886]')}
+                      </td>
+                      <td className="py-3 px-4 text-[#9eb5aa] leading-relaxed min-w-[320px]">
+                        {factor.methodologyNote}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       </DeveloperCard>
 
-      {/* 4. Assumptions & Limitations */}
+      {/* 04. Assumptions & Limitations */}
       <DeveloperCard
         id="assumptions"
+        indexLabel="04"
+        badge="6 caveats"
         title="Assumptions, Limitations & Unavailable Categories"
         subtitle="System boundaries, modeling caveats, and why specific waste categories intentionally return null instead of guessed numbers."
         icon={<AlertCircle className="w-4 h-4" />}
         expanded={openSections.assumptions}
         onToggle={toggleSection}
       >
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[#a3b8ad]">No Eligible Waste Data</p>
-            <p className="leading-relaxed">
-              Sanitary and special/hazardous waste streams are segregated for safety and
-              contamination control, not recycled or composted. Compost yield also requires
-              eligible wet organic feedstock.
-            </p>
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-[#edf5f1] tracking-wide uppercase pb-2 border-b border-white/[0.06]">
+              04.A · Null &amp; Unavailable Metric Classifications
+            </h4>
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="relative overflow-hidden p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#a3b8ad]/50 to-transparent"
+                />
+                <p className="text-[13px] font-semibold text-[#a3b8ad]">No Eligible Waste Data</p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Sanitary and special/hazardous waste streams are segregated for safety and
+                  contamination control, not recycled or composted. Compost yield also requires
+                  eligible wet organic feedstock.
+                </p>
+              </div>
+
+              <div className="relative overflow-hidden p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#e0be78]/55 to-transparent"
+                />
+                <p className="text-[13px] font-semibold text-[#e0be78]">
+                  Missing Calculation Factor
+                </p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Composite multi-layer cartons, LDPE film, and non-standardized aluminum smelter
+                  water savings omit verified factors in published datasets, so those metrics are
+                  kept null rather than approximated.
+                </p>
+              </div>
+
+              <div className="relative overflow-hidden p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-[#79bef0]/55 to-transparent"
+                />
+                <p className="text-[13px] font-semibold text-[#79bef0]">Insufficient Information</p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Custom or unspecified items lacking a confirmed resin/material subtype do not
+                  receive generic proxy numbers until material details are known.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[#e0be78]">Missing Calculation Factor</p>
-            <p className="leading-relaxed">
-              Composite multi-layer cartons, LDPE film, and non-standardized aluminum smelter water
-              savings omit verified factors in published datasets, so those metrics are kept null
-              rather than approximated.
-            </p>
-          </div>
+          <div className="space-y-3">
+            <h4 className="text-xs font-semibold text-[#edf5f1] tracking-wide uppercase pb-2 border-b border-white/[0.06]">
+              04.B · System Boundaries &amp; Modeling Scope
+            </h4>
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                  Landfill CH₄ Boundary
+                </p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Methane potential assumes unmanaged deep municipal dumpsites (&gt;5 m) with MCF ={' '}
+                  {IPCC_CH4_DEFAULTS.mcf}, DOCf = {IPCC_CH4_DEFAULTS.docf}, F ={' '}
+                  {IPCC_CH4_DEFAULTS.f}, and OX = 0 (no landfill gas capture). Sites with gas
+                  capture yield lower actual CH₄.
+                </p>
+              </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[#79bef0]">Insufficient Information</p>
-            <p className="leading-relaxed">
-              Custom or unspecified items lacking a confirmed resin/material subtype do not receive
-              generic proxy numbers until material details are known.
-            </p>
-          </div>
+              <div className="p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                  Process Water Scope
+                </p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Water savings cover industrial virgin-vs-recycled process water for paper, rigid
+                  plastics (PET/HDPE/PP), and glass only; household rinsing water is excluded.
+                </p>
+              </div>
 
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[var(--color-lab-ink)]">Landfill CH₄ Boundary</p>
-            <p className="leading-relaxed">
-              Methane potential assumes unmanaged deep municipal dumpsites (&gt;5 m) with MCF ={' '}
-              {IPCC_CH4_DEFAULTS.mcf}, DOCf = {IPCC_CH4_DEFAULTS.docf}, F = {IPCC_CH4_DEFAULTS.f},
-              and OX = 0 (no landfill gas capture). Sites with gas capture yield lower actual CH₄.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[var(--color-lab-ink)]">Process Water Scope</p>
-            <p className="leading-relaxed">
-              Water savings cover industrial virgin-vs-recycled process water for paper, rigid
-              plastics (PET/HDPE/PP), and glass only; household rinsing water is excluded.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] space-y-1">
-            <p className="font-semibold text-[var(--color-lab-ink)]">Composting Energy</p>
-            <p className="leading-relaxed">
-              Aerobic composting does not report a net manufacturing energy saving, and yard leaves
-              are site-dependent for net CO₂e due to modeled lignin carbon storage.
-            </p>
+              <div className="p-4 rounded-xl bg-[#08120e]/90 border border-white/[0.07] space-y-1.5">
+                <p className="text-[13px] font-semibold text-[var(--color-lab-ink)]">
+                  Composting Energy
+                </p>
+                <p className="leading-relaxed text-[#9eb5aa]">
+                  Aerobic composting does not report a net manufacturing energy saving, and yard
+                  leaves are site-dependent for net CO₂e due to modeled lignin carbon storage.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </DeveloperCard>
 
-      {/* 5. Data Sources & References */}
+      {/* 05. Data Sources & References */}
       <DeveloperCard
         id="sources"
+        indexLabel="05"
+        badge={`${SCIENTIFIC_SOURCES.length} sources`}
         title="Credible Data Sources & References"
         subtitle="Published lifecycle inventories, IPCC guidelines, and DOE/EPA conversion references backing the factors."
         icon={<Database className="w-4 h-4" />}
         expanded={openSections.sources}
         onToggle={toggleSection}
       >
-        <div className="grid md:grid-cols-2 gap-3">
-          {SCIENTIFIC_SOURCES.map((source) => (
+        <div className="grid md:grid-cols-2 gap-4">
+          {SCIENTIFIC_SOURCES.map((source, idx) => (
             <div
               key={source.id}
-              className="p-3.5 rounded-lg bg-[#0d1713] border border-[var(--color-lab-border)] flex flex-col justify-between gap-2"
+              className="p-4 sm:p-5 rounded-xl bg-[#08120e]/90 border border-white/[0.07] flex flex-col justify-between gap-3"
             >
-              <div>
-                <p className="font-semibold text-[var(--color-lab-ink)]">{source.title}</p>
-                <p className="text-[11px] text-[#7de0b1] mt-0.5">{source.organization}</p>
-                <p className="mt-1.5 leading-relaxed">{source.scope}</p>
+              <div className="space-y-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[10px] uppercase tracking-wider text-[#5cd69d] pt-0.5">
+                    Ref {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="text-[10px] text-[#7c958a] text-right leading-snug">
+                    {source.organization}
+                  </span>
+                </div>
+                <p className="text-[13px] font-semibold text-[var(--color-lab-ink)] leading-snug">
+                  {source.title}
+                </p>
+                <p className="leading-relaxed text-[#9eb5aa] pt-0.5">{source.scope}</p>
               </div>
               <a
                 href={source.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#79bef0] hover:text-[#a6d4f7] transition-colors w-fit"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#79bef0] hover:text-[#a6d4f7] transition-colors pt-2 border-t border-white/[0.05] w-full min-w-0"
               >
-                <span>{source.url.replace(/^https?:\/\//, '')}</span>
-                <ExternalLink className="w-3 h-3" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{source.url.replace(/^https?:\/\//, '')}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
             </div>
           ))}
         </div>
       </DeveloperCard>
 
-      {/* 6. Detailed Per-Item Environmental Ledger */}
+      {/* 06. Detailed Per-Item Environmental Ledger */}
       <DeveloperCard
         id="ledger"
+        indexLabel="06"
+        badge={`${summary.totalItems} ${summary.totalItems === 1 ? 'row' : 'rows'}`}
         title="Detailed Item Segregation Ledger"
         subtitle="Per-item material factor profile, estimated mass, modeled CO₂e, unavailability reasons, and preparation tips."
         icon={<ListChecks className="w-4 h-4" />}
@@ -579,11 +929,13 @@ function DeveloperDashboard({
         onToggle={toggleSection}
       >
         {hasSortedItems ? (
-          <div className="overflow-x-auto rounded-lg border border-[var(--color-lab-border)]">
-            <table className="w-full text-left border-collapse min-w-[780px]">
+          <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+            <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
-                <tr className="border-b border-[var(--color-lab-border)] bg-[#101915] text-[11px] font-medium text-[var(--color-lab-muted)]">
-                  <th className="py-3 px-5">Item Name</th>
+                <tr className="border-b border-white/[0.08] bg-[#08120d] text-[10px] uppercase tracking-wider font-semibold text-[#8ea69b]">
+                  <th className="sticky left-0 z-10 bg-[#08120d] py-3 px-4 border-r border-white/[0.06]">
+                    Item Name
+                  </th>
                   <th className="py-3 px-4">Bin Routed</th>
                   <th className="py-3 px-4">Stream &amp; Profile</th>
                   <th className="py-3 px-4 text-right">Est. Weight</th>
@@ -591,19 +943,22 @@ function DeveloperDashboard({
                   <th className="py-3 px-5">Recovery Pathway &amp; Tip</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-lab-border)] text-xs">
+              <tbody className="divide-y divide-white/[0.06] text-xs">
                 {summary.itemImpacts
                   .slice()
                   .reverse()
-                  .map(({ item, impact }) => {
+                  .map(({ item, impact }, idx) => {
                     const meta = BIN_META[item.category];
                     const co2Reason = getItemCo2UnavailableReason(item, impact);
+                    const rowBg = idx % 2 === 0 ? 'bg-[#0b1612]/80' : 'bg-[#09130f]/80';
                     return (
                       <tr
                         key={`${item.id}-${item.name}`}
-                        className="hover:bg-[#192721] transition-colors align-top"
+                        className={`${rowBg} hover:bg-[#14261f]/80 transition-colors align-top`}
                       >
-                        <td className="py-3.5 px-5">
+                        <td
+                          className={`sticky left-0 z-[1] ${rowBg} py-3.5 px-4 border-r border-white/[0.06]`}
+                        >
                           <p className="font-semibold text-[var(--color-lab-ink)]">
                             {item.name}
                             {item.isCustom ? ' · Estimate, not checked' : ''}
@@ -637,9 +992,9 @@ function DeveloperDashboard({
                               data-unavailable-reason={co2Reason?.kind}
                               className="ml-auto max-w-[220px] space-y-0.5"
                             >
-                              <p className="font-mono text-[var(--color-lab-muted)]">Unavailable</p>
+                              <p className="font-mono text-[#698076]">Unavailable</p>
                               {co2Reason && (
-                                <p className="text-[11px] leading-snug text-[var(--color-lab-muted)]">
+                                <p className="text-[11px] leading-snug text-[#9eb5aa]">
                                   <span
                                     className="font-semibold"
                                     style={{ color: REASON_ACCENT_CSS[co2Reason.kind] }}
@@ -652,7 +1007,7 @@ function DeveloperDashboard({
                             </div>
                           )}
                         </td>
-                        <td className="py-3.5 px-5 text-[var(--color-lab-muted)] max-w-sm">
+                        <td className="py-3.5 px-5 text-[#9eb5aa] max-w-sm">
                           <p className="text-[var(--color-lab-ink)]">{item.recoveryOutcome}</p>
                           <p className="mt-1">Tip: {item.preparationTip}</p>
                           {item.warning && (
@@ -668,11 +1023,11 @@ function DeveloperDashboard({
             </table>
           </div>
         ) : (
-          <div className="p-6 rounded-lg border border-dashed border-[var(--color-lab-border)] bg-[#0d1713] text-center space-y-3">
+          <div className="p-8 rounded-xl border border-dashed border-white/[0.12] bg-[#08120e]/75 text-center space-y-3">
             <p className="text-sm font-semibold text-[var(--color-lab-ink)]">
               No items recorded in this session yet
             </p>
-            <p className="text-xs text-[var(--color-lab-muted)] max-w-md mx-auto">
+            <p className="text-xs text-[#9eb5aa] max-w-md mx-auto leading-relaxed">
               Sort any item above to populate per-item CO₂e, mass, material profile, and
               unavailability trace rows here.
             </p>
