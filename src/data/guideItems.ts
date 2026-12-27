@@ -1,4 +1,5 @@
 import type { WasteCategory } from './wasteCatalog.ts';
+import { RESEARCHED_ITEMS } from './researchedItems.ts';
 
 export interface GuideOutcome {
   answer: string | null;
@@ -22,7 +23,7 @@ export interface GuideItem {
 
 /**
  * Curated waste segregation guide items reflecting CLAUDE.md Section 8 (the 20 test items)
- * plus common catalog aliases. Unconfirmed rules keep `verified: false` and `bin: null`
+ * plus items 21 to 60 from researchedItems.ts. Unconfirmed rules keep `verified: false` and `bin: null`
  * when the rule is not settled (never inventing a waste rule).
  */
 export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
@@ -181,7 +182,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'expired-tablets',
     name: 'Expired tablets',
-    aliases: ['expired medicine', 'expired medicines', 'tablets', 'pills', 'medicine strip', 'old medicine'],
+    aliases: ['expired medicine', 'expired medicines', 'tablets', 'pills', 'old medicine'],
     question: null,
     verified: false,
     outcomes: [
@@ -334,7 +335,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   {
     id: 'broken-tube-light',
     name: 'Broken tube light',
-    aliases: ['tube light', 'fluorescent tube', 'cfl bulb', 'broken bulb', 'broken fluorescent lamp', 'tubelight'],
+    aliases: ['tube light', 'fluorescent tube', 'broken fluorescent lamp', 'tubelight'],
     question: null,
     verified: false,
     outcomes: [
@@ -428,194 +429,5 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
   },
 
   // Extra catalog-matching dry/wet items so clicking any catalog item or typing its exact name works smoothly
-  {
-    id: 'corrugated-cardboard-box',
-    name: 'Corrugated cardboard box',
-    aliases: ['cardboard box', 'cardboard', 'shipping box', 'carton box'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Dry waste',
-        bin: 'dry',
-        reason: 'Clean corrugated cardboard is recyclable paper fibre.',
-        prepare: 'Remove plastic tape and flatten before placing in the blue dry bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'clear-glass-jar',
-    name: 'Clear glass jar',
-    aliases: ['glass jar', 'jam jar', 'pickle jar'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Dry waste',
-        bin: 'dry',
-        reason: 'Clean intact glass jars are dry recyclables.',
-        prepare: 'Rinse out food residue and unscrew the metal lid.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'banana-peel',
-    name: 'Banana peel',
-    aliases: ['banana skin', 'vazhaipazha thol', 'kela chilka'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Banana peels are rich organic food waste ideal for composting.',
-        prepare: 'Remove stickers and place in the green wet waste bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'coffee-grounds',
-    name: 'Coffee grounds',
-    aliases: ['coffee grounds and filter', 'coffee filter', 'used coffee grounds'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Coffee grounds and unbleached paper filters are biodegradable organics.',
-        prepare: 'Empty straight into the green wet waste bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'apple-core',
-    name: 'Apple core',
-    aliases: ['apple scraps', 'fruit core'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Fruit cores are biodegradable wet waste.',
-        prepare: 'Peel off any produce sticker before composting.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'orange-peels',
-    name: 'Orange peels',
-    aliases: ['citrus peels', 'citrus and orange peels', 'orange peel'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Citrus peels break down in municipal hot-compost streams.',
-        prepare: 'Drop directly into the green wet waste bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'eggshells',
-    name: 'Crushed eggshells',
-    aliases: ['eggshell', 'eggshells', 'egg shell'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Eggshells add calcium to compost.',
-        prepare: 'Crush lightly and place in the green wet waste bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'tea-leaves',
-    name: 'Used loose tea leaves',
-    aliases: ['tea leaves', 'tea bag', 'tea powder'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Loose tea leaves are organic biodegradable waste.',
-        prepare: 'Empty plastic-free tea bags or place loose leaves directly in the green bin.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'stale-bread',
-    name: 'Stale bread slices',
-    aliases: ['stale bread', 'bread', 'old bread'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Bread is biodegradable food waste.',
-        prepare: 'Remove plastic bakery bags and twist ties first.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
-  {
-    id: 'garden-leaf-clippings',
-    name: 'Garden leaf clippings',
-    aliases: ['leaf clippings', 'dry leaves', 'garden leaves', 'yard waste'],
-    question: null,
-    verified: false,
-    outcomes: [
-      {
-        answer: null,
-        label: 'Wet waste',
-        bin: 'wet',
-        reason: 'Leaves and garden trimmings are biodegradable organics.',
-        prepare: 'Keep free of stones and plastic tags before adding to wet waste.',
-        warning: null,
-        source_name: 'Draft guide rule — pending official source link',
-        source_url: '',
-      },
-    ],
-  },
+  ...RESEARCHED_ITEMS,
 ];

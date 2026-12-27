@@ -94,10 +94,10 @@ test('choose lists at most 5 matches with only id and name', async () => {
 });
 
 test('unknown has no item when nothing matched', async () => {
-  const { body } = await search('thermocol plate');
+  const { body } = await search('leather belt');
   assert.deepEqual(Object.keys(body), ['status', 'query', 'message']);
   assert.equal(body.status, 'unknown');
-  assert.equal(body.query, 'thermocol plate');
+  assert.equal(body.query, 'leather belt');
 });
 
 test('unknown includes the item when its bin is not settled, but never a bin', async () => {
@@ -146,8 +146,8 @@ test('Tamil letters are searched, not treated as empty', async () => {
 
 const reviewerKey = { 'x-review-key': 'test-only-key' };
 const approval = {
-  name: 'Thermocol plate',
-  aliases: ['foam plate'],
+  name: 'Leather belt',
+  aliases: ['old belt'],
   bin: 'dry',
   reason: 'Test reason',
   prepare: 'Test step',
@@ -165,12 +165,12 @@ async function addReport(report: object): Promise<string> {
 }
 
 test('demo path: report, approve, then found but still not verified', async () => {
-  const id = await addReport({ type: 'missing', item_text: 'thermocol plate' });
+  const id = await addReport({ type: 'missing', item_text: 'leather belt' });
   const approved = await post(`/api/reports/${id}/approve`, approval, reviewerKey);
   assert.equal(approved.status, 200);
   assert.deepEqual(approved.body, { ok: true });
 
-  const { body } = await search('foam plate');
+  const { body } = await search('old belt');
   assert.equal(body.status, 'found');
   assert.equal(body.item.verified, false);
   assert.equal(body.result.source_url, 'https://example.org/');
@@ -332,7 +332,7 @@ test('a typo gives suggestions, never a bin', async () => {
 });
 
 test('gibberish and new items stay unknown', async () => {
-  for (const text of ['asdfgh qwrt', 'blorptang', 'umbrella', 'candle', 'bed sheet']) {
+  for (const text of ['asdfgh qwrt', 'blorptang', 'umbrella', 'candle', 'guitar']) {
     assert.equal((await search(text)).body.status, 'unknown', text);
   }
 });

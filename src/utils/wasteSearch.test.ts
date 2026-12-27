@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { INITIAL_GUIDE_ITEMS, type GuideItem } from '../data/guideItems';
-import { resolveItemResult, searchGuideItems } from './wasteSearch';
+import { findTakenName, resolveItemResult, searchGuideItems } from './wasteSearch';
 
 // CLAUDE.md Section 8 — All 20 test items
 test('Section 8: all 20 guide test items resolve as specified', () => {
@@ -209,18 +209,18 @@ test('Partial match never returns found; broken tube light never becomes ordinar
     assert.ok(!partial.matches.some((m) => m.id === 'broken-drinking-glass'));
   }
 
-  const unknown = searchGuideItems(INITIAL_GUIDE_ITEMS, 'thermocol plate');
+  const unknown = searchGuideItems(INITIAL_GUIDE_ITEMS, 'leather belt');
   assert.equal(unknown.status, 'unknown');
 });
 
 test('Demo path approval flow: unknown item becomes found after adding approved record', () => {
-  const before = searchGuideItems(INITIAL_GUIDE_ITEMS, 'thermocol plate');
+  const before = searchGuideItems(INITIAL_GUIDE_ITEMS, 'leather belt');
   assert.equal(before.status, 'unknown');
 
   const approved: GuideItem = {
-    id: 'thermocol-plate',
-    name: 'Thermocol plate',
-    aliases: ['styrofoam plate'],
+    id: 'leather-belt',
+    name: 'Leather belt',
+    aliases: ['old belt'],
     question: null,
     verified: true,
     outcomes: [
@@ -228,15 +228,15 @@ test('Demo path approval flow: unknown item becomes found after adding approved 
         answer: null,
         label: 'Dry waste',
         bin: 'dry',
-        reason: 'Clean expanded polystyrene approved by reviewer.',
-        prepare: 'Wipe dry before disposal.',
+        reason: 'Leather, approved by a reviewer.',
+        prepare: 'Remove the metal buckle.',
         warning: null,
         source_name: 'Reviewer Approved',
         source_url: 'https://example.org/waste-rules',
       },
     ],
   };
-  const after = searchGuideItems([...INITIAL_GUIDE_ITEMS, approved], 'thermocol plate');
+  const after = searchGuideItems([...INITIAL_GUIDE_ITEMS, approved], 'leather belt');
   assert.equal(after.status, 'found');
   if (after.status === 'found') {
     assert.equal(after.result.bin, 'dry');
@@ -248,4 +248,75 @@ test('resolveItemResult without answer returns question again for question items
   const pizzaItem = INITIAL_GUIDE_ITEMS.find((i) => i.id === 'pizza-box')!;
   const res = resolveItemResult(pizzaItem);
   assert.equal(res.status, 'question');
+});
+
+/** Short form of a search reply: its bin if found, otherwise its status. */
+function searchBin(query: string): string {
+  const res = searchGuideItems(INITIAL_GUIDE_ITEMS, query);
+  return res.status === 'found' ? res.result.bin : res.status;
+}
+
+test('all 60 items are loaded, and no two share an id or a name', () => {
+  assert.equal(INITIAL_GUIDE_ITEMS.length, 60);
+  assert.equal(new Set(INITIAL_GUIDE_ITEMS.map((i) => i.id)).size, 60);
+  for (const item of INITIAL_GUIDE_ITEMS) {
+    assert.equal(findTakenName(INITIAL_GUIDE_ITEMS, item), null, item.id);
+  }
+});
+
+test('items 21 to 60 give the bin in the research sheet', () => {
+  const expected: Record<string, string[]> = {
+    dry: [
+      'corrugated cardboard box', 'clear glass jar', 'biscuit wrapper', 'foil-lined chips packet', 'juice carton',
+      'plastic carry bag', 'plastic food delivery box', 'old cloth rags', 'worn-out footwear', 'broken ceramic cup',
+    ],
+    wet: [
+      'banana peel', 'coffee grounds', 'apple core', 'orange peels', 'crushed eggshells', 'used loose tea leaves',
+      'stale bread slices', 'banana leaf plate', 'flower garland', 'fish and meat bones', 'tender coconut',
+      'house sweeping dust',
+    ],
+    sanitary: ['used tampon', 'used bed pad'],
+    special: [
+      'broken glass thermometer', 'fused light bulb', 'old mobile phone', 'power bank', 'used razor blade',
+      'toilet cleaner bottle', 'mosquito repellent refill', 'insect spray can', 'nail polish bottle',
+      'empty medicine strip',
+    ],
+    question: ['garden leaf clippings', 'used tissue paper'],
+    unknown: ['thermocol packaging', 'used bandage', 'used cotton', 'used face mask'],
+  };
+  assert.equal(Object.values(expected).flat().length, 40);
+  for (const [bin, names] of Object.entries(expected)) {
+    for (const name of names) assert.equal(searchBin(name), bin, name);
+  }
+});
+
+test('risky items are never given an ordinary bin because of their container', () => {
+  assert.equal(searchBin('broken thermometer'), 'special');
+  assert.equal(searchBin('metal insect spray can'), 'special');
+  assert.equal(searchBin('plastic toilet cleaner bottle'), 'special');
+  const unclear = [
+    'plastic medicine bottle', 'glass medicine bottle', 'plastic pesticide bottle', 'plastic acid bottle',
+    'broken glass bulb', 'fan blade',
+  ];
+  for (const query of unclear) assert.equal(searchBin(query), 'choose', query);
+});
+
+test('the unsettled answers of the new questions give no bin', () => {
+  const cases = [
+    ['garden-leaf-clippings', 'small', 'found'],
+    ['garden-leaf-clippings', 'large', 'unknown'],
+    ['used-tissue-paper', 'no', 'found'],
+    ['used-tissue-paper', 'yes', 'unknown'],
+  ];
+  for (const [id, answer, status] of cases) {
+    const item = INITIAL_GUIDE_ITEMS.find((i) => i.id === id)!;
+    assert.equal(resolveItemResult(item, answer).status, status, `${id} ${answer}`);
+  }
+});
+
+test('every research link is https, and nothing is marked verified yet', () => {
+  for (const item of INITIAL_GUIDE_ITEMS.slice(20)) {
+    assert.equal(item.verified, false, item.id);
+    for (const outcome of item.outcomes) assert.match(outcome.source_url, /^https:\/\//, item.id);
+  }
 });
