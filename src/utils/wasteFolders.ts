@@ -190,3 +190,54 @@ export function getFolderItems(
     return true;
   });
 }
+
+export type FolderVisualState = 'closed' | 'open' | 'retracting';
+export type FolderStateMap = Partial<Record<WasteFolderId, FolderVisualState>>;
+
+/** Delay after mouse leaves an opened folder before files start sliding back inside. */
+export const FOLDER_AUTO_CLOSE_DELAY_MS = 1000;
+
+/** Time allotted for fanned files to return inside before the front flap closes. */
+export const FOLDER_CARDS_RETRACT_MS = 480;
+
+export function getFolderVisualState(
+  states: FolderStateMap,
+  folderId: WasteFolderId
+): FolderVisualState {
+  return states[folderId] ?? 'closed';
+}
+
+export function transitionOpenFolder(
+  states: FolderStateMap,
+  folderId: WasteFolderId
+): { next: FolderStateMap; startedRetracting: WasteFolderId[] } {
+  const next: FolderStateMap = { ...states };
+  const startedRetracting: WasteFolderId[] = [];
+  for (const key of Object.keys(next) as WasteFolderId[]) {
+    if (key !== folderId && next[key] === 'open') {
+      next[key] = 'retracting';
+      startedRetracting.push(key);
+    }
+  }
+  next[folderId] = 'open';
+  return { next, startedRetracting };
+}
+
+export function transitionRetractFolder(
+  states: FolderStateMap,
+  folderId: WasteFolderId
+): FolderStateMap {
+  if (states[folderId] !== 'open') return states;
+  return { ...states, [folderId]: 'retracting' };
+}
+
+export function transitionCloseFolder(
+  states: FolderStateMap,
+  folderId: WasteFolderId
+): FolderStateMap {
+  if (states[folderId] !== 'retracting') return states;
+  const next: FolderStateMap = { ...states };
+  delete next[folderId];
+  return next;
+}
+

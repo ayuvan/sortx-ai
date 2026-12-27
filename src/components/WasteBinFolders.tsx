@@ -15,11 +15,18 @@ import {
 } from 'lucide-react';
 import { BIN_META, type WasteItem } from '../data/wasteCatalog';
 import {
+  FOLDER_AUTO_CLOSE_DELAY_MS,
+  FOLDER_CARDS_RETRACT_MS,
   WASTE_FOLDERS,
   getFolderItems,
+  getFolderVisualState,
   getUnknownGuideEntries,
   getVisibleFolderIds,
+  transitionCloseFolder,
+  transitionOpenFolder,
+  transitionRetractFolder,
   type CatalogFilterValue,
+  type FolderStateMap,
   type WasteFolderDescriptor,
   type WasteFolderId,
 } from '../utils/wasteFolders';
@@ -144,7 +151,7 @@ export function WasteBinFolders({
   onSortFolderRemaining,
   onOpenSearch,
 }: WasteBinFoldersProps) {
-  const [openFolderId, setOpenFolderId] = useState<WasteFolderId | null>(null);
+  const [folderStates, setFolderStates] = useState<FolderStateMap>({});
   const [activeReaderIndex, setActiveReaderIndex] = useState<number | null>(null);
   const [morphPhase, setMorphPhase] = useState<'idle' | 'opening' | 'open' | 'closing'>('idle');
   const [morphOrigin, setMorphOrigin] = useState<MorphOrigin | null>(null);
@@ -153,6 +160,11 @@ export function WasteBinFolders({
   const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null);
 
   const folderRefs = useRef<Partial<Record<WasteFolderId, HTMLDivElement | null>>>({});
+  const folderStatesRef = useRef<FolderStateMap>({});
+  const hoveredFolderRef = useRef<WasteFolderId | null>(null);
+  const leaveTimersRef = useRef<Partial<Record<WasteFolderId, number>>>({});
+  const retractTimersRef = useRef<Partial<Record<WasteFolderId, number>>>({});
+  const isReaderMountedRef = useRef(false);
   const dragStartX = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -162,6 +174,10 @@ export function WasteBinFolders({
   }));
 
   useEffect(() => {
+    folderStatesRef.current = folderStates;
+  }, [folderStates]);
+
+  useEffect(() => {
     const handleResize = () => {
       setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
@@ -169,9 +185,127 @@ export function WasteBinFolders({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  const clearLeaveTimer = useCallback((folderId: WasteFolderId) => {
+    const timer = leaveTimersRef.current[folderId];
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      delete leaveTimersRef.current[folderId];
+    }
+  }, []);
+
+  const clearRetractTimer = useCallback((folderId: WasteFolderId) => {
+    const timer = retractTimersRef.current[folderId];
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      delete retractTimersRef.current[folderId];
+    }
+  }, []);
+
+  const clearFolderTimers = useCallback(
+    (folderId: WasteFolderId) => {
+      clearLeaveTimer(folderId);
+      clearRetractTimer(folderId);
+    },
+    [clearLeaveTimer, clearRetractTimer]
+  );
+
+  const startRetractingFolder = useCallback(
+    (folderId: WasteFolderId) => {
+      clearLeaveTimer(folderId);
+      clearRetractTimer(folderId);
+      const next = transitionRetractFolder(folderStatesRef.current, folderId);
+      if (next === folderStatesRef.current) return;
+      folderStatesRef.current = next;
+      setFolderStates(next);
+
+      retractTimersRef.current[folderId] = window.setTimeout(() => {
+        delete retractTimersRef.current[folderId];
+        const closed = transitionCloseFolder(folderStatesRef.current, folderId);
+        if (closed !== folderStatesRef.current) {
+          folderStatesRef.current = closed;
+          setFolderStates(closed);
+          // Release lingering click-focus so CSS :focus-visible does not keep the flap open
+          const slotEl = folderRefs.current[folderId];
+          const activeEl = document.activeElement;
+          if (slotEl && activeEl instanceof HTMLElement && slotEl.contains(activeEl)) {
+            activeEl.blur();
+          }
+        }
+      }, FOLDER_CARDS_RETRACT_MS);
+    },
+    [clearLeaveTimer, clearRetractTimer]
+  );
+
+  const scheduleAutoClose = useCallback(
+    (folderId: WasteFolderId) => {
+      clearLeaveTimer(folderId);
+      if (isReaderMountedRef.current) return;
+      if (getFolderVisualState(folderStatesRef.current, folderId) !== 'open') return;
+      leaveTimersRef.current[folderId] = window.setTimeout(() => {
+        delete leaveTimersRef.current[folderId];
+        if (hoveredFolderRef.current === folderId || isReaderMountedRef.current) return;
+        startRetractingFolder(folderId);
+      }, FOLDER_AUTO_CLOSE_DELAY_MS);
+    },
+    [clearLeaveTimer, startRetractingFolder]
+  );
+
+  const openFolder = useCallback(
+    (folderId: WasteFolderId) => {
+      clearFolderTimers(folderId);
+      const { next, startedRetracting } = transitionOpenFolder(folderStatesRef.current, folderId);
+      folderStatesRef.current = next;
+      setFolderStates(next);
+
+      // Begin two-stage retract-then-close on any previously open folder
+      for (const otherId of startedRetracting) {
+        clearLeaveTimer(otherId);
+        clearRetractTimer(otherId);
+        retractTimersRef.current[otherId] = window.setTimeout(() => {
+          delete retractTimersRef.current[otherId];
+          const closed = transitionCloseFolder(folderStatesRef.current, otherId);
+          if (closed !== folderStatesRef.current) {
+            folderStatesRef.current = closed;
+            setFolderStates(closed);
+          }
+        }, FOLDER_CARDS_RETRACT_MS);
+      }
+    },
+    [clearFolderTimers, clearLeaveTimer, clearRetractTimer]
+  );
+
+  const handleFolderMouseEnter = useCallback(
+    (folderId: WasteFolderId) => {
+      hoveredFolderRef.current = folderId;
+      clearLeaveTimer(folderId);
+      if (getFolderVisualState(folderStatesRef.current, folderId) === 'retracting') {
+        openFolder(folderId);
+      }
+    },
+    [clearLeaveTimer, openFolder]
+  );
+
+  const handleFolderMouseLeave = useCallback(
+    (folderId: WasteFolderId) => {
+      if (hoveredFolderRef.current === folderId) {
+        hoveredFolderRef.current = null;
+      }
+      scheduleAutoClose(folderId);
+    },
+    [scheduleAutoClose]
+  );
+
   useEffect(() => {
+    const leaveTimers = leaveTimersRef.current;
+    const retractTimers = retractTimersRef.current;
     return () => {
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      for (const timer of Object.values(leaveTimers)) {
+        if (timer !== undefined) window.clearTimeout(timer);
+      }
+      for (const timer of Object.values(retractTimers)) {
+        if (timer !== undefined) window.clearTimeout(timer);
+      }
     };
   }, []);
 
@@ -183,10 +317,24 @@ export function WasteBinFolders({
   }, [filter]);
 
   const isReaderMounted = activeReaderIndex !== null && morphPhase !== 'idle';
+  isReaderMountedRef.current = isReaderMounted;
   const activeFolder: WasteFolderDescriptor | null =
     isReaderMounted && visibleFolders[activeReaderIndex]
       ? visibleFolders[activeReaderIndex]
       : null;
+
+  // Resume leave auto-close after reader overlay closes if the mouse is not hovering the open folder
+  const prevReaderMountedRef = useRef(false);
+  useEffect(() => {
+    if (prevReaderMountedRef.current && !isReaderMounted) {
+      for (const key of Object.keys(folderStatesRef.current) as WasteFolderId[]) {
+        if (folderStatesRef.current[key] === 'open' && hoveredFolderRef.current !== key) {
+          scheduleAutoClose(key);
+        }
+      }
+    }
+    prevReaderMountedRef.current = isReaderMounted;
+  }, [isReaderMounted, scheduleAutoClose]);
 
   // Keep active reader index in bounds if filter tabs change
   useEffect(() => {
@@ -226,7 +374,7 @@ export function WasteBinFolders({
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
-      setOpenFolderId(folder.id);
+      openFolder(folder.id);
       setMorphOrigin(getOriginRect(folder.id));
       setActiveReaderIndex(folderIndex);
       setSlideDirection(null);
@@ -239,7 +387,7 @@ export function WasteBinFolders({
         });
       });
     },
-    [visibleFolders, getOriginRect]
+    [visibleFolders, getOriginRect, openFolder]
   );
 
   const closeReader = useCallback(() => {
@@ -330,10 +478,10 @@ export function WasteBinFolders({
   };
 
   const handleFolderClick = (folderId: WasteFolderId, index: number) => {
-    if (openFolderId === folderId) {
+    if (getFolderVisualState(folderStatesRef.current, folderId) === 'open') {
       openFolderReader(index);
     } else {
-      setOpenFolderId(folderId);
+      openFolder(folderId);
     }
   };
 
@@ -788,7 +936,9 @@ export function WasteBinFolders({
         className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-7 sm:gap-x-5 sm:gap-y-8 pt-8 sm:pt-12"
       >
         {visibleFolders.map((folder, idx) => {
-          const isOpen = openFolderId === folder.id;
+          const visualState = getFolderVisualState(folderStates, folder.id);
+          const isOpen = visualState === 'open';
+          const isRetracting = visualState === 'retracting';
           const items = folder.isUnknown
             ? []
             : getFolderItems(folder.id, catalogItems, sortedIdSet, filter);
@@ -805,6 +955,9 @@ export function WasteBinFolders({
             <div
               key={folder.id}
               data-testid={`waste-folder-${folder.id}`}
+              data-folder-state={visualState}
+              onMouseEnter={() => handleFolderMouseEnter(folder.id)}
+              onMouseLeave={() => handleFolderMouseLeave(folder.id)}
               className="flex flex-col items-center last:odd:col-span-2 md:last:odd:col-span-1"
             >
               {/* Scaled 3D Folder Stage */}
@@ -815,7 +968,7 @@ export function WasteBinFolders({
                 className="sortx-folder-slot"
               >
                 <div
-                  className={`sortx-folder ${isOpen ? 'is-open' : ''}`}
+                  className={`sortx-folder ${isOpen ? 'is-open' : ''} ${isRetracting ? 'is-retracting' : ''}`}
                   role="button"
                   tabIndex={0}
                   aria-expanded={isOpen}
@@ -846,7 +999,7 @@ export function WasteBinFolders({
                           onClick={(e) => {
                             e.stopPropagation();
                             if (!isOpen) {
-                              setOpenFolderId(folder.id);
+                              openFolder(folder.id);
                               return;
                             }
                             openFolderReader(idx);

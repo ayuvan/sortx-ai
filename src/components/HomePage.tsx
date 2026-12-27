@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { TiltSurface, useScrollAndPointerParallax } from './ParallaxLayer';
 import { WelcomeIntro } from './WelcomeIntro';
+import { SortxLogo } from './SortxLogo';
 import { AutumnLeavesOverlay } from './AutumnLeavesOverlay';
 import { AutumnParkRobotScene } from './AutumnParkRobotScene';
 import { RevealOnScroll } from './RevealOnScroll';
@@ -752,9 +753,10 @@ export function HomePage({
         <div className="max-w-[1240px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-6">
           <a
             href="#top"
-            className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0"
           >
-            Data Dynamos
+            <SortxLogo size={26} />
+            <span>Data Dynamos</span>
           </a>
 
           <div

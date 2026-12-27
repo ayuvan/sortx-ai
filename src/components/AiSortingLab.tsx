@@ -53,6 +53,7 @@ import { BackToTopButton } from './BackToTopButton';
 import { DotField } from './DotField';
 import { GlitchSortxTitle, SortxWelcomeCaption } from './SortxWelcomeGlitch';
 import { WasteBinFolders } from './WasteBinFolders';
+import { SortxLogo } from './SortxLogo';
 import {
   AUTO_SORT_AFTER_CURSOR_MS,
   computeIntroScrollChoreography,
@@ -791,9 +792,10 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                   ? `rgba(167, 243, 208, ${(0.22 * (1 - choreography.headerChromeOpacity)).toFixed(3)})`
                   : 'transparent',
             }}
-            className="order-1 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors rounded-lg border px-2.5 py-1 -ml-2.5"
+            className="order-1 inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors rounded-lg border px-2.5 py-1 -ml-2.5"
           >
-            SORTX
+            <SortxLogo size={24} />
+            <span>SORTX</span>
           </button>
 
           <nav
@@ -1474,8 +1476,11 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
 
       <footer className="relative z-10 border-t border-[var(--color-lab-border)] bg-[#0b120f]/92 backdrop-blur-sm">
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 pr-20 sm:pr-28 md:pr-32 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
-          <p>
-            <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
+          <p className="inline-flex items-center gap-2.5">
+            <SortxLogo size={20} />
+            <span>
+              <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
+            </span>
           </p>
           <button
             type="button"

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="SortX Logo">
+  <defs>
+    <linearGradient id="sxBg" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132c22" />
+      <stop offset="55%" stop-color="#0a1812" />
+      <stop offset="100%" stop-color="#060f0b" />
+    </linearGradient>
+    <linearGradient id="sxRim" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7ef0bb" stop-opacity="0.72" />
+      <stop offset="50%" stop-color="#3bc283" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#4ca2df" stop-opacity="0.48" />
+    </linearGradient>
+    <linearGradient id="sxDry" x1="14" y1="14" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#69bfff" />
+      <stop offset="100%" stop-color="#3288c9" />
+    </linearGradient>
+    <linearGradient id="sxWet" x1="50" y1="14" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6de0aa" />
+      <stop offset="100%" stop-color="#2fa86e" />
+    </linearGradient>
+    <linearGradient id="sxSan" x1="14" y1="50" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5898c" />
+      <stop offset="100%" stop-color="#d9464b" />
+    </linearGradient>
+    <linearGradient id="sxSpe" x1="50" y1="50" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5d581" />
+      <stop offset="100%" stop-color="#d4a134" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#sxBg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="url(#sxRim)" stroke-width="1.5" />
+  <path
+    d="M18 4H46C53.732 4 60 10.268 60 18V22C46 27 20 30 4 24V18C4 10.268 10.268 4 18 4Z"
+    fill="#ffffff"
+    fill-opacity="0.06"
+  />
+  <!-- Symmetrical 4-stream X emblem converging at center (32, 32) -->
+  <line x1="18" y1="18" x2="32" y2="32" stroke="url(#sxDry)" stroke-width="8.5" stroke-linecap="round" />
+  <line x1="46" y1="18" x2="32" y2="32" stroke="url(#sxWet)" stroke-width="8.5" stroke-linecap="round" />
+  <line x1="18" y1="46" x2="32" y2="32" stroke="url(#sxSan)" stroke-width="8.5" stroke-linecap="round" />
+  <line x1="46" y1="46" x2="32" y2="32" stroke="url(#sxSpe)" stroke-width="8.5" stroke-linecap="round" />
+  <rect
+    x="26.4"
+    y="26.4"
+    width="11.2"
+    height="11.2"
+    rx="3"
+    transform="rotate(45 32 32)"
+    fill="#0a1812"
+    stroke="#ecfdf5"
+    stroke-width="2"
+  />
+  <circle cx="32" cy="32" r="2.2" fill="#ecfdf5" />
+</svg>

@@ -8,13 +8,18 @@ import {
   ChevronUp,
   Database,
   Download,
+  Droplets,
   ExternalLink,
   Info,
   Leaf,
   ListChecks,
   Recycle,
+  Scale,
   Shield,
+  Sprout,
   Table2,
+  Wind,
+  Zap,
 } from 'lucide-react';
 import {
   EPA_EQUIVALENCY_FACTORS,
@@ -72,17 +77,17 @@ const REASON_ACCENT_CSS: Record<UnavailableReasonKind, string> = {
 
 function UnavailableMetricBlock({ reason }: { reason: MetricUnavailableReason }) {
   return (
-    <div data-unavailable-reason={reason.kind} className="mt-1 space-y-1">
-      <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] leading-tight">
+    <div data-unavailable-reason={reason.kind} className="mt-2 space-y-1.5">
+      <p className="font-mono text-xl font-medium text-[#7b9488] leading-tight tracking-tight">
         Unavailable
       </p>
       <p
-        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
+        className="text-[11px] font-medium leading-tight"
         style={{ color: REASON_ACCENT_CSS[reason.kind] }}
       >
         {reason.categoryLabel}
       </p>
-      <p className="text-[11px] leading-snug text-[var(--color-lab-muted)]">
+      <p className="text-xs leading-relaxed text-[var(--color-lab-muted)]">
         {reason.explanation}
       </p>
     </div>
@@ -92,6 +97,16 @@ function UnavailableMetricBlock({ reason }: { reason: MetricUnavailableReason })
 function formatFactorCell(value: number | null, decimals: number, suffix = ''): string {
   if (value === null) return 'Unavailable';
   return `${value.toFixed(decimals)}${suffix}`;
+}
+
+function splitFormattedWeight(grams: number): { value: string; unit: string } {
+  const formatted = formatWeight(grams).trim();
+  const idx = formatted.indexOf(' ');
+  if (idx === -1) return { value: formatted, unit: '' };
+  return {
+    value: formatted.slice(0, idx),
+    unit: formatted.slice(idx + 1),
+  };
 }
 
 function DeveloperCard({
@@ -116,22 +131,24 @@ function DeveloperCard({
   return (
     <div
       data-testid={testId ?? `dev-card-${id}`}
-      className="rounded-xl border border-[var(--color-lab-border)] bg-[var(--color-lab-surface)]/92 backdrop-blur-sm overflow-hidden"
+      className="rounded-2xl border border-white/[0.08] bg-[#0d1914]/82 backdrop-blur-sm overflow-hidden transition-colors hover:border-white/[0.14]"
     >
       <button
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={expanded}
         data-testid={`dev-card-toggle-${id}`}
-        className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#15221c]/85 transition-colors cursor-pointer"
+        className="w-full px-6 py-4.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.025] transition-colors cursor-pointer"
       >
-        <div className="flex items-start gap-3 min-w-0">
-          <span className="text-[#52c790] shrink-0 mt-0.5">{icon}</span>
+        <div className="flex items-start gap-3.5 min-w-0">
+          <span className="text-[#5cd69d] shrink-0 mt-0.5">{icon}</span>
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold text-[var(--color-lab-ink)]">
+            <h3 className="text-sm sm:text-[15px] font-semibold text-[var(--color-lab-ink)] tracking-tight">
               {title}
             </h3>
-            <p className="text-xs text-[var(--color-lab-muted)] mt-0.5">{subtitle}</p>
+            <p className="text-xs text-[var(--color-lab-muted)] mt-0.5 leading-relaxed">
+              {subtitle}
+            </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7de0b1] shrink-0">
@@ -143,7 +160,7 @@ function DeveloperCard({
       {expanded && (
         <div
           data-testid={`dev-card-body-${id}`}
-          className="px-6 pb-6 pt-4 border-t border-[var(--color-lab-border)] text-xs text-[var(--color-lab-muted)]"
+          className="px-6 pb-6 pt-5 border-t border-white/[0.06] text-xs text-[var(--color-lab-muted)]"
         >
           {children}
         </div>
@@ -185,7 +202,7 @@ function DeveloperDashboard({
   return (
     <div data-testid="impact-developer-mode" className="sortx-profile-fade space-y-5">
       {/* Live Session Calculation Coverage Strip */}
-      <div className="p-4 rounded-xl border border-[#244336] bg-[#0b1713]/88 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="px-5 py-4 rounded-2xl border border-white/[0.08] bg-[#0b1713]/82 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap items-center gap-x-5 gap-y-2.5 text-[11px] font-mono">
           <div>
             <span className="text-[var(--color-lab-muted)] block font-sans">Items</span>
@@ -762,25 +779,37 @@ export function ImpactBreakdown({
         ) : (
           <div
             data-testid="impact-user-mode"
-            className="sortx-profile-fade rounded-xl border border-dashed border-[var(--color-lab-border)] bg-[var(--color-lab-surface)] px-8 py-14 text-center"
+            className="sortx-profile-fade relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0f1f18]/88 via-[#0b1611]/82 to-[#09120e]/88 backdrop-blur-sm px-6 sm:px-10 py-14 sm:py-16 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.06)]"
           >
-            <p className="text-xs font-medium tracking-wide text-[#52c790] mb-2">
-              Environmental Impact Breakdown
-            </p>
-            <h2 className="text-2xl font-bold text-[var(--color-lab-ink)] mb-3">
-              No items sorted yet
-            </h2>
-            <p className="text-sm text-[var(--color-lab-muted)] max-w-md mx-auto mb-6">
-              Search or select any item above to sort it into the Dry, Wet, Sanitary, or Special
-              waste bin. Your estimated environmental impact breakdown will appear here.
-            </p>
-            <button
-              type="button"
-              onClick={onSortAllRemaining}
-              className="px-5 py-2.5 text-sm font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4cc28c] transition-colors cursor-pointer"
-            >
-              Sort All Items Automatically
-            </button>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-[420px] rounded-full bg-[#3bc283]/[0.12] blur-3xl"
+            />
+            <div className="relative z-10 max-w-lg mx-auto">
+              <div className="flex items-center justify-center gap-2.5 mb-5" aria-hidden="true">
+                <span className="w-2 h-2 rounded-full bg-[#4ca2df] shadow-[0_0_8px_rgba(76,162,223,0.65)]" />
+                <span className="w-2 h-2 rounded-full bg-[#3bc283] shadow-[0_0_8px_rgba(59,194,131,0.65)]" />
+                <span className="w-2 h-2 rounded-full bg-[#e35458] shadow-[0_0_8px_rgba(227,84,88,0.65)]" />
+                <span className="w-2 h-2 rounded-full bg-[#e6b84c] shadow-[0_0_8px_rgba(230,184,76,0.65)]" />
+              </div>
+              <p className="text-xs font-medium tracking-wider uppercase text-[#5cd69d] mb-2.5">
+                Environmental Impact Breakdown
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white mb-3 [text-wrap:balance]">
+                No items sorted yet
+              </h2>
+              <p className="text-sm text-[#9eb5aa] leading-relaxed max-w-md mx-auto mb-7 [text-wrap:balance]">
+                Search or open any waste bin folder above to sort items into Dry, Wet, Sanitary, or
+                Special streams. Your estimated environmental impact summary will appear here.
+              </p>
+              <button
+                type="button"
+                onClick={onSortAllRemaining}
+                className="px-6 py-2.5 text-sm font-semibold bg-[#3ba976] text-[#07130d] rounded-xl hover:bg-[#4ec48d] transition-colors shadow-[0_8px_24px_-8px_rgba(59,169,118,0.6)] cursor-pointer"
+              >
+                Sort All Items Automatically
+              </button>
+            </div>
           </div>
         )}
       </section>
@@ -795,35 +824,35 @@ export function ImpactBreakdown({
       data-impact-profile={profileMode}
       className="scroll-mt-32 sm:scroll-mt-20 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-10"
     >
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-2 border-b border-white/[0.06]">
         <div>
-          <p className="text-xs font-medium tracking-wide text-[#52c790] mb-2">
+          <p className="text-xs font-medium tracking-wider uppercase text-[#5cd69d] mb-2">
             {isDeveloperMode
               ? 'Developer Mode · Technical Breakdown'
               : 'Environmental Impact Breakdown'}
           </p>
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--color-lab-ink)]">
+          <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-white [text-wrap:balance]">
             {isDeveloperMode
               ? `Technical Impact Methodology across ${summary.totalItems} ${
                   summary.totalItems === 1 ? 'sorted item' : 'sorted items'
                 }`
-              : `Estimated Environmental Impact across ${summary.totalItems} ${
+              : `Estimated Impact across ${summary.totalItems} ${
                   summary.totalItems === 1 ? 'sorted item' : 'sorted items'
                 }`}
           </h2>
-          <p className="text-xs text-[var(--color-lab-muted)] mt-2 max-w-2xl">
+          <p className="text-sm text-[#9eb5aa] mt-1.5 max-w-2xl leading-relaxed">
             {isDeveloperMode
               ? 'Detailed calculation equations, emission factors, assumptions, verified sources, and per-item segregation ledger derived from the live session data.'
-              : 'Simple visual summary based on typical single-item reference weights across your sorted session.'}
+              : 'Estimated lifecycle savings based on typical single-item reference weights from your session.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 pb-1">
           {hasRemaining && (
             <button
               type="button"
               onClick={onSortAllRemaining}
-              className="px-4 py-2 text-xs font-semibold bg-[#1d2e27] border border-[var(--color-lab-border)] text-[var(--color-lab-ink)] rounded-lg hover:bg-[#273d34] transition-colors whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold bg-[#3ba976]/15 border border-[#4ec48d]/35 text-[#8de8bd] rounded-xl hover:bg-[#3ba976]/25 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               Sort Remaining
             </button>
@@ -831,9 +860,9 @@ export function ImpactBreakdown({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-4 py-2 text-xs font-semibold bg-[var(--color-lab-surface-elevated)] border border-[var(--color-lab-border)] text-[var(--color-lab-ink)] rounded-lg hover:border-[#4c7161] transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="px-4 py-2 text-xs font-medium bg-white/[0.04] border border-white/[0.12] text-[#dcebe4] rounded-xl hover:bg-white/[0.08] hover:border-white/[0.22] transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-[#7de0b1]" />
             <span>Export CSV</span>
           </button>
         </div>
@@ -846,295 +875,427 @@ export function ImpactBreakdown({
           onSortAllRemaining={onSortAllRemaining}
         />
       ) : (
-        <div data-testid="impact-user-mode" className="sortx-profile-fade space-y-10">
-          {/* Top 6 Separate KPIs (Estimated Mass + 5 Separate Environmental Metrics) */}
+        <div data-testid="impact-user-mode" className="sortx-profile-fade space-y-8">
+          {/* Balanced 3x2 Editorial KPI Summary Grid */}
           <div
             data-testid="impact-kpi-grid"
-            className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5"
           >
             {/* 1. Estimated Mass Segregated */}
             <div
               data-testid="kpi-mass"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-white/[0.18] transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. Mass Segregated</p>
-              <p className="font-mono text-2xl font-semibold text-[var(--color-lab-ink)] tabular-nums">
-                ~{formatWeight(summary.totalWeightGrams)}
-              </p>
-              <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
-                {summary.totalItems} counted · ref. weights
-              </p>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. Mass Segregated</p>
+                  <Scale className="w-4 h-4 text-[#b7cbc2] shrink-0" aria-hidden="true" />
+                </div>
+                <p className="font-mono text-2xl sm:text-[28px] font-semibold text-white tracking-tight tabular-nums leading-none">
+                  {(() => {
+                    const mass = splitFormattedWeight(summary.totalWeightGrams);
+                    return (
+                      <>
+                        ~{mass.value}
+                        {mass.unit && (
+                          <span className="text-sm font-normal text-[#9fb5ab] ml-1.5">
+                            {mass.unit}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                <span>{summary.totalItems} {summary.totalItems === 1 ? 'item' : 'items'} counted</span>
+                <span>ref. weights</span>
+              </div>
             </div>
 
             {/* 2. CO2e Avoided */}
             <div
               data-testid="kpi-co2"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-[#4ec48d]/35 transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. CO₂e Avoided</p>
-              {summary.co2AvoidedKg.value !== null ? (
-                <>
-                  <p className="font-mono text-2xl font-semibold text-[#52c790] tabular-nums">
-                    ~{summary.co2AvoidedKg.value.toFixed(2)} kg
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#52c790]/55 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. CO₂e Avoided</p>
+                  <Leaf className="w-4 h-4 text-[#5cd69d] shrink-0" aria-hidden="true" />
+                </div>
+                {summary.co2AvoidedKg.value !== null ? (
+                  <p className="font-mono text-2xl sm:text-[28px] font-semibold text-[#6de0aa] tracking-tight tabular-nums leading-none">
+                    ~{summary.co2AvoidedKg.value.toFixed(2)}
+                    <span className="text-sm font-normal text-[#8ec9ad] ml-1.5">kg</span>
                   </p>
-                  <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
-                    ≈ {summary.kmDrivingAvoided} km car · {summary.co2AvoidedKg.modeledCount}/
-                    {summary.totalItems} modeled
-                  </p>
-                </>
-              ) : (
-                summary.co2AvoidedKg.unavailableReason && (
-                  <UnavailableMetricBlock reason={summary.co2AvoidedKg.unavailableReason} />
-                )
+                ) : (
+                  summary.co2AvoidedKg.unavailableReason && (
+                    <UnavailableMetricBlock reason={summary.co2AvoidedKg.unavailableReason} />
+                  )
+                )}
+              </div>
+              {summary.co2AvoidedKg.value !== null && (
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>≈ {summary.kmDrivingAvoided} km car avoided</span>
+                  <span>
+                    {summary.co2AvoidedKg.modeledCount}/{summary.totalItems} modeled
+                  </span>
+                </div>
               )}
             </div>
 
             {/* 3. Primary Energy Saved */}
             <div
               data-testid="kpi-energy"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-[#56a8e2]/35 transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. Energy Saved</p>
-              {summary.energySavedKwh.value !== null ? (
-                <>
-                  <p className="font-mono text-2xl font-semibold text-[#56a8e2] tabular-nums">
-                    ~{summary.energySavedKwh.value.toFixed(2)} kWh
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#56a8e2]/55 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. Energy Saved</p>
+                  <Zap className="w-4 h-4 text-[#69bfff] shrink-0" aria-hidden="true" />
+                </div>
+                {summary.energySavedKwh.value !== null ? (
+                  <p className="font-mono text-2xl sm:text-[28px] font-semibold text-[#79bef0] tracking-tight tabular-nums leading-none">
+                    ~{summary.energySavedKwh.value.toFixed(2)}
+                    <span className="text-sm font-normal text-[#9bc3df] ml-1.5">kWh</span>
                   </p>
-                  <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
-                    ≈ {summary.smartphoneChargesEquivalent} phone charges ·{' '}
+                ) : (
+                  summary.energySavedKwh.unavailableReason && (
+                    <UnavailableMetricBlock reason={summary.energySavedKwh.unavailableReason} />
+                  )
+                )}
+              </div>
+              {summary.energySavedKwh.value !== null && (
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>≈ {summary.smartphoneChargesEquivalent} phone charges</span>
+                  <span>
                     {summary.energySavedKwh.modeledCount}/{summary.totalItems} modeled
-                  </p>
-                </>
-              ) : (
-                summary.energySavedKwh.unavailableReason && (
-                  <UnavailableMetricBlock reason={summary.energySavedKwh.unavailableReason} />
-                )
+                  </span>
+                </div>
               )}
             </div>
 
             {/* 4. Water Preserved */}
             <div
               data-testid="kpi-water"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-[#7cd4e8]/35 transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. Water Preserved</p>
-              {summary.waterSavedLiters.value !== null ? (
-                <>
-                  <p className="font-mono text-2xl font-semibold text-[var(--color-lab-ink)] tabular-nums">
-                    ~{summary.waterSavedLiters.value.toFixed(1)} L
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#7cd4e8]/50 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. Water Preserved</p>
+                  <Droplets className="w-4 h-4 text-[#8ad8eb] shrink-0" aria-hidden="true" />
+                </div>
+                {summary.waterSavedLiters.value !== null ? (
+                  <p className="font-mono text-2xl sm:text-[28px] font-semibold text-[#e6f5f8] tracking-tight tabular-nums leading-none">
+                    ~{summary.waterSavedLiters.value.toFixed(1)}
+                    <span className="text-sm font-normal text-[#9bc2c9] ml-1.5">L</span>
                   </p>
-                  <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
-                    vs. virgin mfg · {summary.waterSavedLiters.modeledCount}/{summary.totalItems}{' '}
-                    modeled
-                  </p>
-                </>
-              ) : (
-                summary.waterSavedLiters.unavailableReason && (
-                  <UnavailableMetricBlock reason={summary.waterSavedLiters.unavailableReason} />
-                )
+                ) : (
+                  summary.waterSavedLiters.unavailableReason && (
+                    <UnavailableMetricBlock reason={summary.waterSavedLiters.unavailableReason} />
+                  )
+                )}
+              </div>
+              {summary.waterSavedLiters.value !== null && (
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>vs. virgin manufacturing</span>
+                  <span>
+                    {summary.waterSavedLiters.modeledCount}/{summary.totalItems} modeled
+                  </span>
+                </div>
               )}
             </div>
 
             {/* 5. Compost Yield */}
             <div
               data-testid="kpi-compost"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-[#52c790]/35 transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. Compost Yield</p>
-              {summary.compostYieldGrams.value !== null ? (
-                <>
-                  <p className="font-mono text-2xl font-semibold text-[#52c790] tabular-nums">
-                    ~{formatWeight(summary.compostYieldGrams.value)}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#3bc283]/50 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. Compost Yield</p>
+                  <Sprout className="w-4 h-4 text-[#5cd69d] shrink-0" aria-hidden="true" />
+                </div>
+                {summary.compostYieldGrams.value !== null ? (
+                  <p className="font-mono text-2xl sm:text-[28px] font-semibold text-[#6de0aa] tracking-tight tabular-nums leading-none">
+                    {(() => {
+                      const compost = splitFormattedWeight(summary.compostYieldGrams.value);
+                      return (
+                        <>
+                          ~{compost.value}
+                          {compost.unit && (
+                            <span className="text-sm font-normal text-[#8ec9ad] ml-1.5">
+                              {compost.unit}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </p>
-                  <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
-                    Soil humus · {summary.compostYieldGrams.modeledCount}/{summary.totalItems}{' '}
-                    modeled
-                  </p>
-                </>
-              ) : (
-                summary.compostYieldGrams.unavailableReason && (
-                  <UnavailableMetricBlock reason={summary.compostYieldGrams.unavailableReason} />
-                )
+                ) : (
+                  summary.compostYieldGrams.unavailableReason && (
+                    <UnavailableMetricBlock reason={summary.compostYieldGrams.unavailableReason} />
+                  )
+                )}
+              </div>
+              {summary.compostYieldGrams.value !== null && (
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>Nutrient-rich soil humus</span>
+                  <span>
+                    {summary.compostYieldGrams.modeledCount}/{summary.totalItems} modeled
+                  </span>
+                </div>
               )}
             </div>
 
             {/* 6. Methane Prevented */}
             <div
               data-testid="kpi-methane"
-              className="p-5 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]"
+              className="relative overflow-hidden p-6 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] hover:border-[#e6b84c]/35 transition-colors flex flex-col justify-between"
             >
-              <p className="text-xs text-[var(--color-lab-muted)] mb-1">Est. Methane Prevented</p>
-              {summary.methanePreventedGrams.value !== null ? (
-                <>
-                  <p className="font-mono text-2xl font-semibold text-[#d9b56c] tabular-nums">
-                    {summary.methanePreventedGrams.value > 0
-                      ? `~${summary.methanePreventedGrams.value.toFixed(1)} g`
-                      : '0.0 g'}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#e6b84c]/55 to-transparent"
+              />
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <p className="text-xs font-medium text-[#a3bab0]">Est. Methane Prevented</p>
+                  <Wind className="w-4 h-4 text-[#ebd084] shrink-0" aria-hidden="true" />
+                </div>
+                {summary.methanePreventedGrams.value !== null ? (
+                  <p className="font-mono text-2xl sm:text-[28px] font-semibold text-[#edd18a] tracking-tight tabular-nums leading-none">
+                    {summary.methanePreventedGrams.value > 0 ? (
+                      <>
+                        ~{summary.methanePreventedGrams.value.toFixed(1)}
+                        <span className="text-sm font-normal text-[#c8b683] ml-1.5">g</span>
+                      </>
+                    ) : (
+                      '0.0 g'
+                    )}
                   </p>
-                  <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
+                ) : (
+                  summary.methanePreventedGrams.unavailableReason && (
+                    <UnavailableMetricBlock reason={summary.methanePreventedGrams.unavailableReason} />
+                  )
+                )}
+              </div>
+              {summary.methanePreventedGrams.value !== null && (
+                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-white/[0.06] text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>
                     {summary.methanePreventedGrams.value > 0
-                      ? `CH₄ gas · reflected in CO₂e`
-                      : `Non-biodegradable · 0 landfill CH₄`}
-                  </p>
-                </>
-              ) : (
-                summary.methanePreventedGrams.unavailableReason && (
-                  <UnavailableMetricBlock reason={summary.methanePreventedGrams.unavailableReason} />
-                )
+                      ? 'Reflected inside CO₂e'
+                      : 'Non-biodegradable'}
+                  </span>
+                  <span>
+                    {summary.methanePreventedGrams.value > 0 ? 'CH₄ potential' : '0 landfill CH₄'}
+                  </span>
+                </div>
               )}
             </div>
           </div>
 
           {/* 4-Bin Stream Balance + Material Sub-stream Breakdown */}
-          <div className="grid lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5 p-6 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] flex flex-col justify-between">
+          <div className="grid lg:grid-cols-12 lg:items-start gap-5 lg:gap-6">
+            <div className="lg:col-span-5 p-6 sm:p-7 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08] flex flex-col">
               <div>
-                <h3 className="text-base font-bold text-[var(--color-lab-ink)] mb-1">
+                <h3 className="font-display text-lg font-semibold text-white tracking-tight mb-1">
                   4-Bin Stream Balance
                 </h3>
-                <p className="text-xs text-[var(--color-lab-muted)] mb-6">
-                  Recorded item counts and estimated mass routed across Blue, Green, Red, and Black
-                  bins.
+                <p className="text-xs text-[#8ea69b] leading-relaxed mb-6">
+                  Items and estimated mass routed across Blue, Green, Red, and Black bins.
                 </p>
 
-                {/* Stacked 4-Segment Accessible Split Bar */}
-                <div className="w-full h-4 rounded-full overflow-hidden flex bg-[#0b1210] border border-[var(--color-lab-border)] mb-6">
-                  <div
-                    className="h-full bg-[#3f94d1] transition-all duration-500"
-                    style={{ width: `${summary.drySharePercent}%` }}
-                    aria-label={`Dry Waste ${summary.drySharePercent}%`}
-                  />
-                  <div
-                    className="h-full bg-[#3ab87d] transition-all duration-500"
-                    style={{ width: `${summary.wetSharePercent}%` }}
-                    aria-label={`Wet Waste ${summary.wetSharePercent}%`}
-                  />
-                  <div
-                    className="h-full bg-[#e35458] transition-all duration-500"
-                    style={{ width: `${summary.sanitarySharePercent}%` }}
-                    aria-label={`Sanitary Waste ${summary.sanitarySharePercent}%`}
-                  />
-                  <div
-                    className="h-full bg-[#8f99a3] transition-all duration-500"
-                    style={{ width: `${summary.specialSharePercent}%` }}
-                    aria-label={`Special Waste ${summary.specialSharePercent}%`}
-                  />
+                {/* Refined Segmented Split Bar */}
+                <div className="w-full h-3 rounded-full overflow-hidden flex gap-0.5 bg-[#08100c] p-0.5 border border-white/[0.07] mb-7">
+                  {summary.drySharePercent > 0 && (
+                    <div
+                      className="h-full rounded-full bg-[#3f94d1] transition-all duration-500"
+                      style={{ width: `${summary.drySharePercent}%` }}
+                      aria-label={`Dry Waste ${summary.drySharePercent}%`}
+                    />
+                  )}
+                  {summary.wetSharePercent > 0 && (
+                    <div
+                      className="h-full rounded-full bg-[#3ab87d] transition-all duration-500"
+                      style={{ width: `${summary.wetSharePercent}%` }}
+                      aria-label={`Wet Waste ${summary.wetSharePercent}%`}
+                    />
+                  )}
+                  {summary.sanitarySharePercent > 0 && (
+                    <div
+                      className="h-full rounded-full bg-[#e35458] transition-all duration-500"
+                      style={{ width: `${summary.sanitarySharePercent}%` }}
+                      aria-label={`Sanitary Waste ${summary.sanitarySharePercent}%`}
+                    />
+                  )}
+                  {summary.specialSharePercent > 0 && (
+                    <div
+                      className="h-full rounded-full bg-[#e6b84c] transition-all duration-500"
+                      style={{ width: `${summary.specialSharePercent}%` }}
+                      aria-label={`Special Waste ${summary.specialSharePercent}%`}
+                    />
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3.5">
-                  <div className="p-3.5 rounded-lg bg-[#10202b] border border-[#234861]">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#79bef0] mb-1">
-                      <Recycle className="w-3.5 h-3.5" />
+                {/* Clean hairline-divided 2x2 summary grid */}
+                <div className="grid grid-cols-2 divide-x divide-y divide-white/[0.07] rounded-xl border border-white/[0.07] overflow-hidden bg-black/15">
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#82c6f5] mb-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#3f94d1]" aria-hidden="true" />
                       <span>Dry (Blue)</span>
                     </div>
-                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                    <p className="font-mono text-xl font-semibold text-white tabular-nums">
                       {summary.dryCount}{' '}
-                      <span className="text-xs font-normal text-[#9bc3df]">
+                      <span className="text-xs font-normal text-[#8ea69b]">
                         ({summary.drySharePercent}%)
                       </span>
                     </p>
-                    <p className="font-mono text-[11px] text-[#9bc3df] mt-0.5 tabular-nums">
+                    <p className="font-mono text-[11px] text-[#8ea69b] mt-1 tabular-nums">
                       Est. {formatWeight(summary.dryWeightGrams)}
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#0f241b] border border-[#224f3c]">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#6de0aa] mb-1">
-                      <Leaf className="w-3.5 h-3.5" />
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#6de0aa] mb-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#3ab87d]" aria-hidden="true" />
                       <span>Wet (Green)</span>
                     </div>
-                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                    <p className="font-mono text-xl font-semibold text-white tabular-nums">
                       {summary.wetCount}{' '}
-                      <span className="text-xs font-normal text-[#9bd6b9]">
+                      <span className="text-xs font-normal text-[#8ea69b]">
                         ({summary.wetSharePercent}%)
                       </span>
                     </p>
-                    <p className="font-mono text-[11px] text-[#9bd6b9] mt-0.5 tabular-nums">
+                    <p className="font-mono text-[11px] text-[#8ea69b] mt-1 tabular-nums">
                       Est. {formatWeight(summary.wetWeightGrams)}
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#291315] border border-[#5e2328]">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#f28588] mb-1">
-                      <AlertTriangle className="w-3.5 h-3.5" />
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#f29194] mb-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#e35458]" aria-hidden="true" />
                       <span>Sanitary (Red)</span>
                     </div>
-                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                    <p className="font-mono text-xl font-semibold text-white tabular-nums">
                       {summary.sanitaryCount}{' '}
-                      <span className="text-xs font-normal text-[#f2b8ba]">
+                      <span className="text-xs font-normal text-[#8ea69b]">
                         ({summary.sanitarySharePercent}%)
                       </span>
                     </p>
-                    <p className="font-mono text-[11px] text-[#f2b8ba] mt-0.5 tabular-nums">
+                    <p className="font-mono text-[11px] text-[#8ea69b] mt-1 tabular-nums">
                       Est. {formatWeight(summary.sanitaryWeightGrams)}
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-[#171a1d] border border-[#394047]">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#cfd7df] mb-1">
-                      <Shield className="w-3.5 h-3.5" />
+                  <div className="p-4">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#ebd084] mb-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#e6b84c]" aria-hidden="true" />
                       <span>Special (Black)</span>
                     </div>
-                    <p className="font-mono text-lg font-semibold text-white tabular-nums">
+                    <p className="font-mono text-xl font-semibold text-white tabular-nums">
                       {summary.specialCount}{' '}
-                      <span className="text-xs font-normal text-[#a8b4bf]">
+                      <span className="text-xs font-normal text-[#8ea69b]">
                         ({summary.specialSharePercent}%)
                       </span>
                     </p>
-                    <p className="font-mono text-[11px] text-[#a8b4bf] mt-0.5 tabular-nums">
+                    <p className="font-mono text-[11px] text-[#8ea69b] mt-1 tabular-nums">
                       Est. {formatWeight(summary.specialWeightGrams)}
                     </p>
                   </div>
                 </div>
+
+                <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8ea69b] tabular-nums">
+                  <span>
+                    Total routed:{' '}
+                    <span className="text-[#dcebe4] font-medium font-mono">
+                      {summary.totalItems} {summary.totalItems === 1 ? 'item' : 'items'}
+                    </span>
+                  </span>
+                  <span>
+                    Est. mass:{' '}
+                    <span className="text-[#dcebe4] font-medium font-mono">
+                      ~{formatWeight(summary.totalWeightGrams)}
+                    </span>
+                  </span>
+                </div>
+                <p className="mt-2.5 text-[11px] text-[#738c81] leading-relaxed">
+                  Segmented bar reflects item-count share across bins; weights are estimated from
+                  typical single-item reference masses.
+                </p>
               </div>
             </div>
 
-            <div className="lg:col-span-7 p-6 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)]">
-              <h3 className="text-base font-bold text-[var(--color-lab-ink)] mb-1">
+            <div className="lg:col-span-7 p-6 sm:p-7 rounded-2xl bg-[#0d1914]/82 backdrop-blur-sm border border-white/[0.08]">
+              <h3 className="font-display text-lg font-semibold text-white tracking-tight mb-1">
                 Material Stream Weight Breakdown
               </h3>
-              <p className="text-xs text-[var(--color-lab-muted)] mb-5">
+              <p className="text-xs text-[#8ea69b] leading-relaxed mb-6">
                 Sorted items grouped by material stream with estimated mass and modeled CO₂e where
                 documented factors exist.
               </p>
 
-              <div className="space-y-4">
+              <div className="divide-y divide-white/[0.06]">
                 {summary.streams.map((row) => {
                   const pct = Math.max(4, Math.round((row.weightGrams / maxStreamWeight) * 100));
                   const meta = BIN_META[row.category];
+                  const barColor = row.category === 'special' ? '#e6b84c' : meta.accentCss;
                   const co2Label =
                     row.co2AvoidedKg !== null
                       ? row.co2ModeledCount < row.count
-                        ? `~${row.co2AvoidedKg.toFixed(2)} kg CO₂e (${row.co2ModeledCount}/${row.count} modeled)`
+                        ? `~${row.co2AvoidedKg.toFixed(2)} kg CO₂e (${row.co2ModeledCount}/${row.count})`
                         : `~${row.co2AvoidedKg.toFixed(2)} kg CO₂e`
                       : 'CO₂e unavailable';
 
                   return (
-                    <div key={row.stream}>
-                      <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-                        <span className="font-medium text-[var(--color-lab-ink)]">
-                          {row.stream}{' '}
-                          <span className="text-[var(--color-lab-muted)] font-normal">
+                    <div key={row.stream} className="py-3.5 first:pt-0 last:pb-0">
+                      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-0.5 text-xs mb-2">
+                        <span className="font-medium text-[#edf5f1]">
+                          {row.stream}
+                          <span className="text-[#7c958a] font-normal ml-1.5">
                             · {row.count} {row.count === 1 ? 'item' : 'items'}
                           </span>
                         </span>
-                        <span className="font-mono text-[var(--color-lab-muted)] tabular-nums text-right">
-                          Est. {formatWeight(row.weightGrams)} · {co2Label}
+                        <span className="font-mono text-[11px] tabular-nums sm:text-right text-[#9eb5aa]">
+                          <span className="text-[#dcebe4] font-medium">
+                            {formatWeight(row.weightGrams)}
+                          </span>
+                          <span className="mx-1.5 text-white/25">·</span>
+                          <span>{co2Label}</span>
                         </span>
                       </div>
-                      <div className="w-full h-2.5 rounded-full bg-[#0b1210] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%`, backgroundColor: meta.accentCss }}
+                          style={{ width: `${pct}%`, backgroundColor: barColor }}
                         />
                       </div>
                       {row.co2AvoidedKg === null && row.co2UnavailableReason && (
                         <p
                           data-unavailable-reason={row.co2UnavailableReason.kind}
-                          className="text-[11px] text-[var(--color-lab-muted)] mt-1.5 leading-snug"
+                          className="text-[11px] text-[#8ea69b] mt-1.5 leading-snug"
                         >
                           <span
-                            className="font-semibold"
+                            className="font-medium"
                             style={{ color: REASON_ACCENT_CSS[row.co2UnavailableReason.kind] }}
                           >
                             {row.co2UnavailableReason.categoryLabel}:

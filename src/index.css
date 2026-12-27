@@ -1893,7 +1893,20 @@
 .sortx-folder-stage {
   position: absolute;
   inset: 0;
+  z-index: 1;
   perspective: 800px;
+}
+
+/* Invisible hover bridge covering fanned cards above the folder so moving between cards never triggers leave */
+.sortx-folder.is-open::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  top: -96px;
+  bottom: 0;
+  pointer-events: auto;
+  z-index: 0;
 }
 
 .sortx-folder-back {
@@ -1944,20 +1957,20 @@
   transform: translate(-50%, -50%) translate(-40px, -16px) rotate(-5deg);
 }
 
-.sortx-folder:not(.is-open):hover .sortx-folder-card-1,
-.sortx-folder:not(.is-open):focus-visible .sortx-folder-card-1 {
+.sortx-folder:not(.is-open):not(.is-retracting):hover .sortx-folder-card-1,
+.sortx-folder:not(.is-open):not(.is-retracting):focus-visible .sortx-folder-card-1 {
   transform: translate(-50%, -50%) translate(40px, -30px) rotate(14deg);
   transition-delay: 0.1s;
 }
 
-.sortx-folder:not(.is-open):hover .sortx-folder-card-2,
-.sortx-folder:not(.is-open):focus-visible .sortx-folder-card-2 {
+.sortx-folder:not(.is-open):not(.is-retracting):hover .sortx-folder-card-2,
+.sortx-folder:not(.is-open):not(.is-retracting):focus-visible .sortx-folder-card-2 {
   transform: translate(-50%, -50%) translate(3px, -36px) rotate(-1deg);
   transition-delay: 0.05s;
 }
 
-.sortx-folder:not(.is-open):hover .sortx-folder-card-3,
-.sortx-folder:not(.is-open):focus-visible .sortx-folder-card-3 {
+.sortx-folder:not(.is-open):not(.is-retracting):hover .sortx-folder-card-3,
+.sortx-folder:not(.is-open):not(.is-retracting):focus-visible .sortx-folder-card-3 {
   transform: translate(-50%, -50%) translate(-40px, -44px) rotate(-9deg);
   transition-delay: 0s;
 }
@@ -1980,6 +1993,25 @@
   cursor: pointer;
 }
 
+/* Stage 1 of closing: send fanned files smoothly back into the folder while keeping the flap open */
+.sortx-folder.is-retracting .sortx-folder-card-1 {
+  transform: translate(-50%, -50%) translate(40px, -4px) rotate(10deg);
+  transition: transform 0.36s cubic-bezier(0.32, 0, 0.24, 1);
+  transition-delay: 0s;
+}
+
+.sortx-folder.is-retracting .sortx-folder-card-2 {
+  transform: translate(-50%, -50%) translate(3px, -14px) rotate(2deg);
+  transition: transform 0.36s cubic-bezier(0.32, 0, 0.24, 1);
+  transition-delay: 0.04s;
+}
+
+.sortx-folder.is-retracting .sortx-folder-card-3 {
+  transform: translate(-50%, -50%) translate(-40px, -16px) rotate(-5deg);
+  transition: transform 0.36s cubic-bezier(0.32, 0, 0.24, 1);
+  transition-delay: 0.08s;
+}
+
 .sortx-folder.is-open .sortx-folder-card:hover {
   z-index: 20;
   filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.52));
@@ -1999,12 +2031,13 @@
   pointer-events: none;
 }
 
-.sortx-folder:hover .sortx-folder-flap,
-.sortx-folder:focus-visible .sortx-folder-flap {
+.sortx-folder:not(.is-retracting):hover .sortx-folder-flap,
+.sortx-folder:not(.is-retracting):focus-visible .sortx-folder-flap {
   transform: translate(-50%, -50%) rotateX(-45deg);
 }
 
-.sortx-folder.is-open .sortx-folder-flap {
+.sortx-folder.is-open .sortx-folder-flap,
+.sortx-folder.is-retracting .sortx-folder-flap {
   transform: translate(-50%, -50%) rotateX(-46deg);
 }
 
