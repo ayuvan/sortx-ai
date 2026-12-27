@@ -71,7 +71,7 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
     targetSelector: '[data-tour="image-upload-zone"]',
     title: 'Upload Waste Images',
     description:
-      'Drag and drop waste photos here—or use the quick "Use a Photo" button above—to identify items with AI vision (JPG, PNG, or WEBP).',
+      'Drag and drop waste photos here to identify items with AI vision (JPG, PNG, or WEBP).',
     preferredPlacement: 'top',
     padding: 8,
   },
