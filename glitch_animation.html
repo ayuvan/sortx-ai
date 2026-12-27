@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Glitch Type Animation — Three.js</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #08090c;
+            color: #f1f5f9;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* Subtle vignette & CRT scanline overlay across viewport */
+        .viewport-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 50% 50%, transparent 52%, rgba(4, 5, 8, 0.72) 100%),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.014) 0px,
+                    rgba(255, 255, 255, 0.014) 1px,
+                    transparent 1px,
+                    transparent 3px
+                );
+        }
+
+        /* Dark Glassmorphic Panel */
+        .glass-panel {
+            background: rgba(12, 14, 20, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        /* Custom Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2px solid #08090c;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Smooth panel collapse */
+        .panel-body {
+            max-height: 520px;
+            opacity: 1;
+            overflow: hidden;
+            transition: max-height 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, margin 0.3s ease;
+        }
+
+        .panel-body.collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin-top: 0 !important;
+            pointer-events: none;
+        }
+
+        /* Preset Button Active Ring */
+        .preset-btn {
+            transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .preset-btn.active {
+            border-color: rgba(255, 255, 255, 0.85);
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .preset-btn:active {
+            transform: scale(0.96);
+        }
+
+        .font-mono-ui {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Three.js WebGL Mount -->
+    <div id="canvas-container"></div>
+
+    <!-- Subtle Vignette & Scanline Overlay -->
+    <div class="viewport-overlay"></div>
+
+    <!-- Top-Left Minimal Badge -->
+    <div class="fixed top-4 left-4 sm:top-5 sm:left-5 z-10 pointer-events-none">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
+            <span id="status-led" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></span>
+            <div>
+                <h1 class="text-xs sm:text-sm font-bold tracking-wider uppercase text-white leading-none font-mono-ui">
+                    GLSL Glitch Type
+                </h1>
+                <p class="text-[11px] text-slate-400 mt-1 leading-none">
+                    Click anywhere on canvas to burst
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Collapsible Dark Glassmorphic Control Panel -->
+    <aside class="fixed top-4 right-4 sm:top-5 sm:right-5 z-20 w-[calc(100vw-2rem)] max-w-[300px]">
+        <div class="glass-panel rounded-2xl p-4">
+            <!-- Header -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-mono-ui font-bold uppercase tracking-widest text-slate-300">
+                        Shader Controls
+                    </span>
+                </div>
+                <button id="btn-collapse" type="button" title="Collapse / Expand"
+                    class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition cursor-pointer">
+                    <svg id="chevron-icon" class="w-4 h-4 text-slate-300 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Controls Body -->
+            <div id="panel-body" class="panel-body mt-4 space-y-4">
+
+                <!-- Live Text Input -->
+                <div>
+                    <label for="input-text" class="block text-[10px] font-mono-ui uppercase tracking-wider text-slate-400 mb-1.5">
+                        Display Text
+                    </label>
+                    <input id="input-text" type="text" maxlength="16" value="GLITCH" placeholder="Type text..."
+                        class="w-full rounded-xl bg-black/50 border border-white/15 focus:border-white/50 focus:outline-none px-3 py-2 text-sm font-mono-ui font-bold tracking-widest text-white uppercase transition select-text">
+                </div>
+
+                <!-- Glitch Intensity -->
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1.5">
+                        <span class="text-slate-300 font-medium">Glitch Intensity</span>
+                        <span id="val-intensity" class="font-mono-ui text-slate-200 tabular-nums">0.45</span>
+                    </div>
+                    <input id="slider-intensity" type="range" min="0" max="1" step="0.01" value="0.45">
+                </div>
+
+                <!-- Glitch Speed / Frequency -->
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1.5">
+                        <span class="text-slate-300 font-medium">Speed / Frequency</span>
+                        <span id="val-speed" class="font-mono-ui text-slate-200 tabular-nums">1.2x</span>
+                    </div>
+                    <input id="slider-speed" type="range" min="0.1" max="3" step="0.1" value="1.2">
+                </div>
+
+                <!-- RGB Split -->
+                <div>
+                    <div class="flex justify-between text-[11px] mb-1.5">
+                        <span class="text-slate-300 font-medium">RGB Chromatic Split</span>
+                        <span id="val-rgb" class="font-mono-ui text-slate-200 tabular-nums">0.55</span>
+                    </div>
+                    <input id="slider-rgb" type="range" min="0" max="1.5" step="0.01" value="0.55">
+                </div>
+
+                <!-- Color Palette Presets -->
+                <div>
+                    <label class="block text-[10px] font-mono-ui uppercase tracking-wider text-slate-400 mb-1.5">
+                        Color Palette
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-preset="cyber" class="preset-btn active rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background: linear-gradient(135deg, #00f5ff, #ff006e);"></span>
+                            <span class="text-[11px] font-medium text-slate-100">Cyber Neon</span>
+                        </button>
+                        <button type="button" data-preset="matrix" class="preset-btn rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                            <span class="text-[11px] font-medium text-slate-100">Emerald Matrix</span>
+                        </button>
+                        <button type="button" data-preset="mono" class="preset-btn rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background: linear-gradient(135deg, #ffffff, #64748b);"></span>
+                            <span class="text-[11px] font-medium text-slate-100">Mono CRT</span>
+                        </button>
+                        <button type="button" data-preset="solar" class="preset-btn rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 flex items-center gap-2 text-left cursor-pointer">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background: linear-gradient(135deg, #facc15, #ef4444);"></span>
+                            <span class="text-[11px] font-medium text-slate-100">Solar Hazard</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Action Buttons: Burst + Auto-Glitch -->
+                <div class="flex items-center gap-2 pt-1">
+                    <button id="btn-burst" type="button"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-white text-[#08090c] hover:bg-slate-200 active:scale-95 text-xs font-bold font-mono-ui uppercase tracking-wider transition cursor-pointer shadow-lg shadow-white/10">
+                        Trigger Burst
+                    </button>
+                    <button id="btn-auto" type="button" aria-pressed="true"
+                        class="py-2.5 px-3 rounded-xl border border-cyan-400/50 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+                        Auto: ON
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // ============================================================
+        // Color Palette Presets
+        // ============================================================
+        const PALETTES = {
+            cyber: {
+                main: '#ffffff',
+                shiftA: '#00f5ff',
+                shiftB: '#ff006e',
+                glow: '#22d3ee',
+                led: '#22d3ee'
+            },
+            matrix: {
+                main: '#ecfdf5',
+                shiftA: '#34d399',
+                shiftB: '#059669',
+                glow: '#10b981',
+                led: '#34d399'
+            },
+            mono: {
+                main: '#ffffff',
+                shiftA: '#cbd5e1',
+                shiftB: '#475569',
+                glow: '#94a3b8',
+                led: '#f8fafc'
+            },
+            solar: {
+                main: '#fefce8',
+                shiftA: '#facc15',
+                shiftB: '#ef4444',
+                glow: '#f97316',
+                led: '#facc15'
+            }
+        };
+
+        // ============================================================
+        // App State
+        // ============================================================
+        const state = {
+            text: 'GLITCH',
+            intensity: 0.45,
+            speed: 1.2,
+            rgbSplit: 0.55,
+            autoGlitch: true,
+            preset: 'cyber',
+            burst: 0.0,
+            autoSpike: 0.0
+        };
+
+        // Three.js Globals
+        let scene, camera, renderer, clock;
+        let textMesh, backEchoMesh, particlePoints;
+        let textCanvas, textCtx, textTexture;
+        let shaderMaterial, echoMaterial;
+        let mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+
+        // ============================================================
+        // Dynamic High-Resolution Typography Canvas Texture
+        // ============================================================
+        function createTypographyTexture() {
+            textCanvas = document.createElement('canvas');
+            textCanvas.width = 1600;
+            textCanvas.height = 512;
+            textCtx = textCanvas.getContext('2d');
+
+            textTexture = new THREE.CanvasTexture(textCanvas);
+            textTexture.minFilter = THREE.LinearFilter;
+            textTexture.magFilter = THREE.LinearFilter;
+            textTexture.needsUpdate = true;
+
+            renderTypography(state.text);
+        }
+
+        function renderTypography(rawText) {
+            const label = (rawText || 'GLITCH').trim().toUpperCase() || 'GLITCH';
+            const w = textCanvas.width;
+            const h = textCanvas.height;
+
+            textCtx.clearRect(0, 0, w, h);
+
+            // Auto-fit font size so long words stay crisp and centered
+            let fontSize = 270;
+            textCtx.font = `700 ${fontSize}px "Space Grotesk", "Inter", sans-serif`;
+            let metrics = textCtx.measureText(label);
+            while (metrics.width > w * 0.86 && fontSize > 68) {
+                fontSize -= 10;
+                textCtx.font = `700 ${fontSize}px "Space Grotesk", "Inter", sans-serif`;
+                metrics = textCtx.measureText(label);
+            }
+
+            textCtx.textAlign = 'center';
+            textCtx.textBaseline = 'middle';
+
+            // Crisp white core text (color tinting happens in GLSL shader)
+            textCtx.fillStyle = '#ffffff';
+            textCtx.shadowColor = 'rgba(255, 255, 255, 0.35)';
+            textCtx.shadowBlur = 24;
+            textCtx.fillText(label, w / 2, h / 2 + 8);
+
+            // Subtle crisp inner stroke for bold cyber legibility
+            textCtx.shadowBlur = 0;
+            textCtx.lineWidth = 3;
+            textCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            textCtx.strokeText(label, w / 2, h / 2 + 8);
+
+            textTexture.needsUpdate = true;
+        }
+
+        // ============================================================
+        // Custom GLSL Vertex & Fragment Shaders
+        // ============================================================
+        const glitchVertexShader = `
+            uniform float uTime;
+            uniform float uIntensity;
+            varying vec2 vUv;
+
+            float rand(vec2 co) {
+                return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            }
+
+            void main() {
+                vUv = uv;
+                vec3 pos = position;
+
+                // Subtle wave + sudden horizontal jitter on vertices synced to glitch intensity
+                float wave = sin(pos.y * 2.4 + uTime * 7.0) * 0.08 * uIntensity;
+                float sliceNoise = step(0.84, rand(vec2(floor(pos.y * 4.0), floor(uTime * 14.0))));
+                float jitterX = (rand(vec2(uTime * 12.0, pos.y)) - 0.5) * 0.55 * uIntensity * sliceNoise;
+
+                pos.x += jitterX + wave;
+                pos.z += sin(pos.x * 1.4 + uTime * 3.0) * 0.12 * uIntensity;
+
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+            }
+        `;
+
+        const glitchFragmentShader = `
+            uniform sampler2D uTexture;
+            uniform float uTime;
+            uniform float uIntensity;
+            uniform float uRgbSplit;
+            uniform vec3 uColorMain;
+            uniform vec3 uColorShiftA;
+            uniform vec3 uColorShiftB;
+            varying vec2 vUv;
+
+            float random(vec2 st) {
+                return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+            }
+
+            void main() {
+                vec2 uv = vUv;
+
+                // 1. Horizontal scanline slicing & block displacement
+                float timeStep = floor(uTime * 18.0);
+                float sliceCount = mix(10.0, 34.0, uIntensity);
+                float rowId = floor(uv.y * sliceCount);
+                float rowRand = random(vec2(rowId, timeStep));
+
+                // Only displace a subset of slices based on intensity
+                float threshold = 1.0 - (0.14 + uIntensity * 0.42);
+                if (rowRand > threshold) {
+                    float shift = (random(vec2(timeStep, rowId + 3.1)) - 0.5) * 0.14 * uIntensity;
+                    uv.x += shift;
+                }
+
+                // Macro tear bar displacement
+                float barId = floor(uv.y * 5.0);
+                float barTrigger = step(0.91 - uIntensity * 0.15, random(vec2(barId, floor(uTime * 9.0))));
+                uv.x += (random(vec2(barId, timeStep * 0.5)) - 0.5) * 0.18 * uIntensity * barTrigger;
+
+                // 2. RGB chromatic aberration / channel split
+                float dynamicJitter = 1.0 + sin(uTime * 29.0) * 0.45 * uIntensity;
+                float splitAmount = (0.008 + uIntensity * 0.022) * uRgbSplit * dynamicJitter;
+
+                float alphaMain = texture2D(uTexture, uv).a;
+                float alphaA = texture2D(uTexture, uv + vec2(splitAmount, 0.002 * uIntensity)).a;
+                float alphaB = texture2D(uTexture, uv - vec2(splitAmount, 0.002 * uIntensity)).a;
+
+                // Combine channels using palette colors
+                vec3 col = uColorMain * alphaMain
+                         + uColorShiftA * max(0.0, alphaA - alphaMain * 0.35) * 0.95
+                         + uColorShiftB * max(0.0, alphaB - alphaMain * 0.35) * 0.95;
+
+                float alpha = clamp(max(alphaMain, max(alphaA, alphaB)), 0.0, 1.0);
+
+                // 3. Subtle CRT horizontal scanlines
+                float scanline = 0.88 + 0.12 * sin(vUv.y * 260.0 + uTime * 8.0);
+                col *= scanline;
+
+                // 4. Digital static flicker & pixel grain inside text bounds
+                float staticNoise = random(vec2(floor(uv.x * 180.0), floor(uv.y * 120.0) + timeStep));
+                col += (staticNoise - 0.5) * 0.28 * uIntensity * alpha;
+
+                // Occasional crisp horizontal bright tear line
+                float tearLine = step(0.992, random(vec2(floor(vUv.y * 180.0), timeStep))) * uIntensity;
+                col += uColorShiftA * tearLine * 0.45;
+                alpha = max(alpha, tearLine * 0.35);
+
+                if (alpha < 0.02) discard;
+
+                gl_FragColor = vec4(col, alpha);
+            }
+        `;
+
+        // ============================================================
+        // Scene Setup
+        // ============================================================
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+            clock = new THREE.Clock();
+
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0, 10.5);
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            createTypographyTexture();
+
+            const palette = PALETTES[state.preset];
+
+            // Primary GLSL Glitch Plane
+            shaderMaterial = new THREE.ShaderMaterial({
+                vertexShader: glitchVertexShader,
+                fragmentShader: glitchFragmentShader,
+                uniforms: {
+                    uTexture: { value: textTexture },
+                    uTime: { value: 0 },
+                    uIntensity: { value: state.intensity },
+                    uRgbSplit: { value: state.rgbSplit },
+                    uColorMain: { value: new THREE.Color(palette.main) },
+                    uColorShiftA: { value: new THREE.Color(palette.shiftA) },
+                    uColorShiftB: { value: new THREE.Color(palette.shiftB) }
+                },
+                transparent: true,
+                depthWrite: false
+            });
+
+            const planeGeo = new THREE.PlaneGeometry(9.6, 3.07, 48, 24);
+            textMesh = new THREE.Mesh(planeGeo, shaderMaterial);
+            scene.add(textMesh);
+
+            // Subtle layered back-echo plane for 3D depth during bursts
+            echoMaterial = shaderMaterial.clone();
+            echoMaterial.uniforms = THREE.UniformsUtils.clone(shaderMaterial.uniforms);
+            echoMaterial.uniforms.uTexture.value = textTexture;
+            echoMaterial.opacity = 0.25;
+            backEchoMesh = new THREE.Mesh(planeGeo, echoMaterial);
+            backEchoMesh.position.z = -0.65;
+            scene.add(backEchoMesh);
+
+            // Ambient floating digital dust particles for depth
+            const pCount = 140;
+            const pPositions = new Float32Array(pCount * 3);
+            for (let i = 0; i < pCount; i++) {
+                pPositions[i * 3] = (Math.random() - 0.5) * 20;
+                pPositions[i * 3 + 1] = (Math.random() - 0.5) * 12;
+                pPositions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
+            }
+            const pGeo = new THREE.BufferGeometry();
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+            const pMat = new THREE.PointsMaterial({
+                color: new THREE.Color(palette.glow),
+                size: 0.055,
+                transparent: true,
+                opacity: 0.45
+            });
+            particlePoints = new THREE.Points(pGeo, pMat);
+            scene.add(particlePoints);
+
+            handleResize();
+            attachEvents();
+            animate();
+        }
+
+        function handleResize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+
+            // Pull camera back smoothly on narrow mobile viewports so text fits comfortably
+            if (w < 640) {
+                camera.position.z = 16.5;
+            } else if (w < 1024) {
+                camera.position.z = 12.5;
+            } else {
+                camera.position.z = 10.2;
+            }
+
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function triggerBurst(amount = 0.95) {
+            state.burst = Math.min(1.15, Math.max(state.burst, amount));
+        }
+
+        function applyPreset(presetKey) {
+            const p = PALETTES[presetKey];
+            if (!p) return;
+            state.preset = presetKey;
+
+            shaderMaterial.uniforms.uColorMain.value.set(p.main);
+            shaderMaterial.uniforms.uColorShiftA.value.set(p.shiftA);
+            shaderMaterial.uniforms.uColorShiftB.value.set(p.shiftB);
+
+            echoMaterial.uniforms.uColorMain.value.set(p.shiftA);
+            echoMaterial.uniforms.uColorShiftA.value.set(p.shiftB);
+            echoMaterial.uniforms.uColorShiftB.value.set(p.main);
+
+            particlePoints.material.color.set(p.glow);
+
+            const led = document.getElementById('status-led');
+            led.style.backgroundColor = p.led;
+            led.style.boxShadow = `0 0 10px ${p.led}`;
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === presetKey);
+            });
+
+            triggerBurst(0.55);
+        }
+
+        // ============================================================
+        // Animation Loop
+        // ============================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const t = clock.elapsedTime * state.speed;
+
+            // Decay manual burst smoothly
+            state.burst *= 0.9;
+            if (state.burst < 0.005) state.burst = 0;
+
+            // Periodic auto-glitch spikes when enabled
+            if (state.autoGlitch) {
+                if (Math.random() < 0.022 * state.speed) {
+                    state.autoSpike = 0.35 + Math.random() * 0.55;
+                }
+            }
+            state.autoSpike *= 0.88;
+
+            const effectiveIntensity = Math.min(1.35, state.intensity + state.burst + state.autoSpike);
+            const effectiveRgb = state.rgbSplit + (state.burst * 0.85) + (state.autoSpike * 0.45);
+
+            // Update primary shader uniforms
+            shaderMaterial.uniforms.uTime.value = t;
+            shaderMaterial.uniforms.uIntensity.value = effectiveIntensity;
+            shaderMaterial.uniforms.uRgbSplit.value = effectiveRgb;
+
+            // Update layered echo shader uniforms
+            echoMaterial.uniforms.uTime.value = t + 0.12;
+            echoMaterial.uniforms.uIntensity.value = Math.min(1.4, effectiveIntensity * 1.15);
+            echoMaterial.uniforms.uRgbSplit.value = effectiveRgb * 1.4;
+
+            // Smooth mouse parallax / 3D tilt
+            mouse.x += (mouse.tx - mouse.x) * 0.065;
+            mouse.y += (mouse.ty - mouse.y) * 0.065;
+
+            textMesh.rotation.y = mouse.x * 0.28;
+            textMesh.rotation.x = -mouse.y * 0.18;
+
+            backEchoMesh.rotation.copy(textMesh.rotation);
+            backEchoMesh.position.x = mouse.x * -0.25 + (Math.random() - 0.5) * 0.25 * state.burst;
+            backEchoMesh.position.y = mouse.y * -0.15 + (Math.random() - 0.5) * 0.15 * state.burst;
+            backEchoMesh.visible = effectiveIntensity > 0.18;
+
+            // Gentle drift on digital dust particles
+            particlePoints.rotation.y = clock.elapsedTime * 0.03 + mouse.x * 0.12;
+            particlePoints.rotation.x = mouse.y * 0.08;
+
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================
+        // UI & Pointer Events
+        // ============================================================
+        function attachEvents() {
+            window.addEventListener('resize', handleResize);
+
+            // Pointer parallax
+            window.addEventListener('pointermove', (e) => {
+                mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.ty = -(e.clientY / window.innerHeight) * 2 + 1;
+            }, { passive: true });
+
+            // Click / tap anywhere on canvas to trigger glitch burst
+            document.getElementById('canvas-container').addEventListener('pointerdown', () => {
+                triggerBurst(1.0);
+            });
+
+            // Live text input
+            const inputText = document.getElementById('input-text');
+            inputText.addEventListener('input', (e) => {
+                state.text = e.target.value;
+                renderTypography(state.text);
+                triggerBurst(0.35);
+            });
+
+            // Sliders
+            const sIntensity = document.getElementById('slider-intensity');
+            const vIntensity = document.getElementById('val-intensity');
+            sIntensity.addEventListener('input', (e) => {
+                state.intensity = parseFloat(e.target.value);
+                vIntensity.textContent = state.intensity.toFixed(2);
+            });
+
+            const sSpeed = document.getElementById('slider-speed');
+            const vSpeed = document.getElementById('val-speed');
+            sSpeed.addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                vSpeed.textContent = state.speed.toFixed(1) + 'x';
+            });
+
+            const sRgb = document.getElementById('slider-rgb');
+            const vRgb = document.getElementById('val-rgb');
+            sRgb.addEventListener('input', (e) => {
+                state.rgbSplit = parseFloat(e.target.value);
+                vRgb.textContent = state.rgbSplit.toFixed(2);
+            });
+
+            // Color Presets
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+            });
+
+            // Trigger Burst button
+            document.getElementById('btn-burst').addEventListener('click', () => {
+                triggerBurst(1.05);
+            });
+
+            // Auto-Glitch toggle
+            const btnAuto = document.getElementById('btn-auto');
+            btnAuto.addEventListener('click', () => {
+                state.autoGlitch = !state.autoGlitch;
+                btnAuto.setAttribute('aria-pressed', String(state.autoGlitch));
+                btnAuto.textContent = state.autoGlitch ? 'Auto: ON' : 'Auto: OFF';
+                btnAuto.className = state.autoGlitch
+                    ? 'py-2.5 px-3 rounded-xl border border-cyan-400/50 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 text-xs font-semibold transition cursor-pointer whitespace-nowrap'
+                    : 'py-2.5 px-3 rounded-xl border border-white/15 bg-white/5 text-slate-400 hover:bg-white/10 text-xs font-semibold transition cursor-pointer whitespace-nowrap';
+            });
+
+            // Collapse / Expand Panel
+            const btnCollapse = document.getElementById('btn-collapse');
+            const panelBody = document.getElementById('panel-body');
+            const chevron = document.getElementById('chevron-icon');
+            btnCollapse.addEventListener('click', () => {
+                const isCollapsed = panelBody.classList.toggle('collapsed');
+                chevron.style.transform = isCollapsed ? 'rotate(180deg)' : 'rotate(0deg)';
+            });
+        }
+
+        window.onload = function () {
+            initScene();
+        };
+    </script>
+</body>
+</html>
