@@ -1,16 +1,19 @@
 import type { GuideItem } from './guideItems.ts';
+import {
+  BYE_LAWS_LIST_2,
+  BYE_LAWS_LIST_3,
+  CITIZEN_MATTERS,
+  CPCB_COVID,
+  RULES_DRY,
+  RULES_GARDEN,
+  RULES_SANITARY_SPECIAL,
+  RULES_WET,
+  TRAINING_GUIDE,
+} from './sources.ts';
 
 // Items 21 to 60 of the team's research sheet, Test_Items_Chennai_Waste_Bins.xlsx.
-// Every item stays `verified: false` until a teammate has opened its source and agreed.
+// `verified: true` means a teammate opened the source and agreed (27 Dec, Source_Checklist.xlsx).
 // `bin: null` means the sources do not settle the bin, so the app says "Not sure".
-
-const DT_NEXT = 'https://www.dtnext.in/news/chennai/chennai-corporation-makes-four-way-waste-segregation-mandatory-warns-of-penalties';
-const BYE_LAWS = 'https://chennaicorporation.gov.in/images/swm_go.pdf';
-const DRAFT_BYE_LAWS = 'https://chennaicorporation.gov.in/images/swm_bye_laws.pdf';
-const CITIZEN_MATTERS = 'https://citizenmatters.in/getting-started-with-source-segregation/';
-const NIRDPR = 'https://nirdpr.org.in/nird_docs/sb/sb300818.pdf';
-const CPCB_COVID = 'https://www.vmmc-sjh.mohfw.gov.in/sites/default/files/Rev_%204-CPCB-Guidelines.pdf';
-const SWM_RULES_2026 = 'https://www.mpcb.gov.in/sites/default/files/standing_orders/SWM_2026.pdf';
 
 export const RESEARCHED_ITEMS: GuideItem[] = [
   {
@@ -18,17 +21,16 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Corrugated cardboard box',
     aliases: ['cardboard', 'carton box', 'attai petti', 'gatta box', 'cardboard box', 'shipping box'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
         label: 'Dry waste',
         bin: 'dry',
-        reason: 'Cardboard is paper, and paper goes in the blue bin.',
+        reason: 'Cardboard boxes are packaging, which is dry waste.',
         prepare: 'Remove tape and food. Flatten it and keep it dry.',
         warning: null,
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -37,7 +39,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Clear glass jar',
     aliases: ['glass bottle', 'jam jar', 'pickle jar', 'kannadi jaadi', 'glass jar'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -46,8 +48,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Glass goes in the blue bin.',
         prepare: 'Empty and rinse it.',
         warning: 'If it breaks, wrap the pieces in thick paper and label them.',
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -56,7 +57,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Banana peel',
     aliases: ['banana skin', 'vazhaipazha thol', 'kele ka chilka', 'kela chilka'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -65,8 +66,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Fruit peels are kitchen waste.',
         prepare: 'Remove any sticker or plastic.',
         warning: null,
-        source_name: 'GCC draft bye-laws, Sch. II',
-        source_url: DRAFT_BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -75,17 +75,16 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Coffee grounds',
     aliases: ['used coffee powder', 'coffee waste', 'filter coffee powder', 'used coffee grounds'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
         label: 'Wet waste',
         bin: 'wet',
-        reason: "Chennai's segregation guide names coffee grounds as wet waste.",
+        reason: "A government waste guide lists used coffee grounds with wet waste.",
         prepare: 'Drain the water. Take out any plastic pouch.',
         warning: null,
-        source_name: 'Citizen Matters Chennai guide',
-        source_url: CITIZEN_MATTERS,
+        ...TRAINING_GUIDE,
       },
     ],
   },
@@ -94,7 +93,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Apple core',
     aliases: ['apple waste', 'half eaten apple', 'apple seeds', 'apple scraps', 'fruit core'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -103,8 +102,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It is fruit waste from the kitchen.',
         prepare: 'Remove any sticker.',
         warning: null,
-        source_name: 'GCC draft bye-laws, Sch. II',
-        source_url: DRAFT_BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -113,7 +111,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Orange peels',
     aliases: ['orange skin', 'orange thol', 'santre ka chilka', 'mosambi peel', 'citrus peels', 'orange peel'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -122,8 +120,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Fruit peels are kitchen waste.',
         prepare: 'Remove any sticker.',
         warning: null,
-        source_name: 'GCC draft bye-laws, Sch. II',
-        source_url: DRAFT_BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -132,7 +129,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Crushed eggshells',
     aliases: ['egg shell', 'muttai odu', 'ande ka chilka', 'eggshell'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -141,8 +138,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Eggshells are named as kitchen waste.',
         prepare: 'No need to wash them.',
         warning: null,
-        source_name: 'GCC draft bye-laws, Sch. II',
-        source_url: DRAFT_BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -151,7 +147,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used loose tea leaves',
     aliases: ['tea powder waste', 'used tea powder', 'tea thool', 'chai patti', 'tea leaves', 'tea bag', 'tea powder'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -160,8 +156,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Tea leaves are named as kitchen waste.',
         prepare: 'Drain the water. Remove any tea bag staple or string.',
         warning: null,
-        source_name: 'GCC draft bye-laws, Sch. II',
-        source_url: DRAFT_BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -170,7 +165,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Stale bread slices',
     aliases: ['old bread', 'mouldy bread', 'pazhaya bread', 'basi bread', 'stale bread', 'bread'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -179,8 +174,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Old bread is food waste.',
         prepare: 'Take off the plastic cover. The cover goes in the blue bin.',
         warning: null,
-        source_name: 'SWM Rules 2026, Rule 3(1)(zzl)',
-        source_url: SWM_RULES_2026,
+        ...RULES_WET,
       },
     ],
   },
@@ -189,7 +183,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Garden leaf clippings',
     aliases: ['dry leaves', 'grass cuttings', 'garden waste', 'ilai kuppai', 'leaf clippings', 'garden leaves', 'yard waste'],
     question: 'Is it more than a small bag?',
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: 'small',
@@ -198,8 +192,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: "Chennai's bye-laws list leaf litter as biodegradable.",
         prepare: 'Remove plastic, wire and pots.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
       {
         answer: 'large',
@@ -208,8 +201,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'The 2026 rules say garden waste must be stored separately.',
         prepare: 'Remove plastic, wire and pots. Keep it separate and ask the Corporation how to hand it over.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...RULES_GARDEN,
       },
     ],
   },
@@ -218,7 +210,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Broken glass thermometer',
     aliases: ['mercury thermometer', 'digital thermometer', 'fever thermometer', 'kaichal meter', 'thermometer', 'broken thermometer'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -227,8 +219,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Broken mercury thermometers are named as special care waste in the 2026 rules. A digital one is e-waste.',
         prepare: 'Keep people away and open the windows. Put the pieces in a sealed container and label it.',
         warning: 'If it has silver liquid, that is mercury, which is poisonous. Do not touch, sweep or vacuum it. Broken glass can cut you.',
-        source_name: 'SWM Rules 2026, Rule 3(1)(zx)',
-        source_url: SWM_RULES_2026,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -237,7 +228,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Banana leaf plate',
     aliases: ['banana leaf', 'vazhai ilai', 'kele ka patta', 'leaf plate'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -246,8 +237,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'A used banana leaf is biodegradable, like the food on it.',
         prepare: 'Remove plastic, foil and rubber bands.',
         warning: null,
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...RULES_WET,
       },
     ],
   },
@@ -256,7 +246,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Flower garland',
     aliases: ['poo maalai', 'phool mala', 'puja flowers', 'old flowers'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -265,8 +255,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Flowers are named as biodegradable waste.',
         prepare: 'Remove thread, wire, plastic and foil.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...RULES_WET,
       },
     ],
   },
@@ -275,7 +264,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Fish and meat bones',
     aliases: ['chicken bones', 'meen mul', 'kari elumbu', 'haddi'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -284,8 +273,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Meat and bones are named as biodegradable waste.',
         prepare: 'Drain them and hand them over the same day.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -294,17 +282,16 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Tender coconut',
     aliases: ['elaneer', 'ilaneer', 'nariyal pani shell', 'green coconut'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
         label: 'Wet waste',
         bin: 'wet',
-        reason: 'The bye-laws list coconut shells as biodegradable. Ask if your vehicle takes whole ones.',
+        reason: 'A government waste guide lists tender coconut shells with wet waste. Ask if your vehicle takes whole ones.',
         prepare: 'Drain the water. Remove the plastic straw.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...TRAINING_GUIDE,
       },
     ],
   },
@@ -313,7 +300,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Biscuit wrapper',
     aliases: ['biscuit cover', 'chocolate wrapper', 'toffee cover', 'sweet wrapper'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -322,8 +309,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Packaging is dry waste.',
         prepare: 'Shake out the crumbs.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -332,7 +318,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Foil-lined chips packet',
     aliases: ['chips packet', 'chips cover', 'snack packet', 'namkeen packet'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -341,8 +327,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It is packaging. Dry waste also covers items that cannot be recycled.',
         prepare: 'Empty it and shake out the crumbs.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -351,7 +336,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Juice carton',
     aliases: ['tetra pack', 'tetra pak', 'juice box', 'mango juice carton'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -360,8 +345,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It is packaging, even though it held a drink.',
         prepare: 'Empty, rinse and flatten it.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -370,7 +354,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Plastic carry bag',
     aliases: ['polythene bag', 'plastic cover', 'plastic pai', 'plastic thaili'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -379,8 +363,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Plastic goes in the blue bin.',
         prepare: 'Empty it and keep it clean and dry.',
         warning: null,
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -389,7 +372,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Plastic food delivery box',
     aliases: ['parcel box', 'takeaway box', 'biryani box', 'plastic dabba'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -398,8 +381,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Plastic goes in the blue bin.',
         prepare: 'Put leftover food in the green bin. Rinse the box.',
         warning: null,
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -417,8 +399,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Official and local sources do not agree on the bin for thermocol yet.',
         prepare: 'Keep it dry and in one piece. Ask the sanitation team.',
         warning: 'Do not burn it. The smoke is harmful.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -427,7 +408,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Old cloth rags',
     aliases: ['old clothes', 'torn clothes', 'pazhaya thuni', 'purana kapda'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -436,8 +417,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Cloth rags are named as recyclable waste.',
         prepare: 'Keep them dry. Give away wearable clothes.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -446,7 +426,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Worn-out footwear',
     aliases: ['old shoes', 'slippers', 'seruppu', 'chappal'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -455,8 +435,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Leather and rubber are named as recyclable waste, but footwear is not named.',
         prepare: 'Tie the pair together. Give them away if usable.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -465,7 +444,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Broken ceramic cup',
     aliases: ['broken mug', 'broken plate', 'broken crockery', 'peengan'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -474,8 +453,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It fits no other bin, so it counts as dry waste. No source names ceramic.',
         prepare: 'Wrap the pieces in thick paper and label them.',
         warning: 'Sharp pieces can cut you and the sanitation worker.',
-        source_name: 'SWM Rules 2026, Rule 3(1)(s)',
-        source_url: SWM_RULES_2026,
+        ...RULES_DRY,
       },
     ],
   },
@@ -493,8 +471,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: "Chennai's bye-laws list soiled paper as biodegradable.",
         prepare: 'Keep it away from clean paper.',
         warning: 'A used tissue can spread germs. Wash your hands after touching it.',
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
       {
         answer: 'yes',
@@ -503,8 +480,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'The bin for tissue with blood or mucus is not settled yet.',
         prepare: 'Keep it wrapped and ask the sanitation team.',
         warning: 'A used tissue can spread germs. Wash your hands after touching it.',
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -513,7 +489,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used tampon',
     aliases: ['tampons', 'period tampon', 'menstrual tampon'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -522,8 +498,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Tampons are named in the rules as sanitary waste.',
         prepare: 'Wrap it securely.',
         warning: 'It can spread germs. Wrap it and wash your hands.',
-        source_name: 'SWM Rules 2026, Rule 3(1)(zp)',
-        source_url: SWM_RULES_2026,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -532,7 +507,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'House sweeping dust',
     aliases: ['floor dust', 'sweepings', 'veetu thoosi', 'dhool'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -541,8 +516,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'The bye-laws list it as biodegradable, but that list is from before the 2026 rules.',
         prepare: 'Pick out plastic, hair, coins and sharp bits.',
         warning: null,
-        source_name: 'GCC bye-laws, Schedule II',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_2,
       },
     ],
   },
@@ -551,7 +525,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Fused light bulb',
     aliases: ['LED bulb', 'CFL bulb', 'kundu bulb', 'dead bulb', 'light bulb', 'broken bulb'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -560,8 +534,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Bulbs go in the black bin, even though they look like glass.',
         prepare: 'Let it cool. Put it in its box or wrap it.',
         warning: 'It can break and cut you. A CFL contains mercury, so do not break it.',
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -570,7 +543,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used bed pad',
     aliases: ['underpad', 'incontinence sheet', 'patient bed pad'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -579,8 +552,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Incontinence sheets are named in the rules as sanitary waste.',
         prepare: 'Roll it inwards and wrap it securely.',
         warning: 'It can spread germs. Wrap it and wash your hands.',
-        source_name: 'SWM Rules 2026, Rule 3(1)(zp)',
-        source_url: SWM_RULES_2026,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -589,7 +561,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Old mobile phone',
     aliases: ['cell phone', 'smartphone', 'broken mobile', 'purana phone', 'mobile phone'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -598,8 +570,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It is e-waste, which goes in the black bin.',
         prepare: 'Delete your data. Remove the SIM and memory card.',
         warning: 'The battery can catch fire. Do not open, crush or burn it.',
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -608,7 +579,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Power bank',
     aliases: ['portable charger', 'battery bank', 'mobile power bank'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -617,8 +588,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'It is a battery and e-waste.',
         prepare: 'Tape over the ports and keep it dry.',
         warning: 'It can catch fire. Do not open, crush or burn it. Keep a swollen one away from things that burn.',
-        source_name: 'DT Next news report',
-        source_url: DT_NEXT,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -627,7 +597,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used razor blade',
     aliases: ['shaving blade', 'razor blade', 'shaving razor', 'savara blade'],
     question: null,
-    verified: false,
+    verified: false, // its source lists razor blades under red, in a guide with only three bins
     outcomes: [
       {
         answer: null,
@@ -636,8 +606,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'A government training document seems to list razor blades as hazardous. The 2026 rules do not name them.',
         prepare: 'Put it in a small closed tin and label it.',
         warning: 'Very sharp. Never put it loose in any bin.',
-        source_name: 'NIRDPR training document',
-        source_url: NIRDPR,
+        ...TRAINING_GUIDE,
       },
     ],
   },
@@ -646,7 +615,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Toilet cleaner bottle',
     aliases: ['bathroom cleaner', 'phenyl bottle', 'acid bottle', 'bleach bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -655,8 +624,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Cleaning chemicals and their containers are listed as hazardous, even if the bottle is plastic.',
         prepare: 'Close the cap tightly. Do not rinse or reuse it.',
         warning: 'It can burn skin and eyes. Never mix it with other cleaners.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -665,7 +633,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Mosquito repellent refill',
     aliases: ['mosquito liquid', 'mosquito machine refill', 'kosu marundhu', 'machhar refill', 'pesticide bottle', 'insecticide bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -674,8 +642,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Insecticides and their containers are listed as hazardous.',
         prepare: 'Close it and keep it upright.',
         warning: 'Poisonous if swallowed. Keep it away from children.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -684,7 +651,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Insect spray can',
     aliases: ['cockroach spray', 'mosquito spray', 'karappan spray', 'aerosol can'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -693,8 +660,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Aerosol cans are listed as hazardous, even though they are metal.',
         prepare: 'Do not press out what is left.',
         warning: 'It can explode. Do not pierce, crush or burn it.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -703,7 +669,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Nail polish bottle',
     aliases: ['nail paint', 'nail polish', 'old cosmetics', 'naga poochu'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -712,8 +678,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Cosmetic items and their containers are listed as hazardous.',
         prepare: 'Close the cap tightly.',
         warning: 'It catches fire easily. Keep it away from flames.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -722,7 +687,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Empty medicine strip',
     aliases: ['tablet strip', 'tablet cover', 'maathirai attai', 'dawai ka patta', 'medicine strip', 'medicine bottle', 'syrup bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -731,8 +696,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Medicine containers are listed as hazardous with the medicines.',
         prepare: 'Check that no tablets are left inside.',
         warning: 'Keep it away from children if any tablets are left.',
-        source_name: 'GCC bye-laws, Schedule III',
-        source_url: BYE_LAWS,
+        ...BYE_LAWS_LIST_3,
       },
     ],
   },
@@ -750,8 +714,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Official and local sources do not agree on the bin for used bandages yet.',
         prepare: 'Wrap it securely and ask the sanitation team.',
         warning: 'It can spread infection. Wrap it and wash your hands.',
-        source_name: 'SWM Rules 2026, Rule 3(1)(zx)',
-        source_url: SWM_RULES_2026,
+        ...RULES_SANITARY_SPECIAL,
       },
     ],
   },
@@ -769,8 +732,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'Official and local sources do not agree on the bin for used cotton yet.',
         prepare: 'Wrap it securely and ask the sanitation team.',
         warning: 'Cotton with blood can spread infection. Wrap it and wash your hands.',
-        source_name: 'Citizen Matters Chennai guide',
-        source_url: CITIZEN_MATTERS,
+        ...CITIZEN_MATTERS,
       },
     ],
   },
@@ -788,8 +750,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
         reason: 'The 2026 rules do not name face masks, so the bin is not settled yet.',
         prepare: 'Keep it in a paper bag for 72 hours. Then cut it so nobody reuses it.',
         warning: 'It can spread germs. Wash your hands after touching it.',
-        source_name: 'CPCB COVID guidelines 2020',
-        source_url: CPCB_COVID,
+        ...CPCB_COVID,
       },
     ],
   },

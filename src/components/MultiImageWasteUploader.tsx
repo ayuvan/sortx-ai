@@ -760,7 +760,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
                 className="mt-0.5 w-4 h-4 rounded border-[#3d6352] bg-[#0b1511] accent-[#3ba976] shrink-0 cursor-pointer"
               />
               <span>
-                I consent to sending these images to the AI service for temporary waste identification. Photos are processed in memory and never stored permanently. Please keep people and personal addresses out of frame.
+                I consent to sending these images to Google's AI service for temporary waste identification. Photos are processed in memory and never stored permanently. Please keep people and personal addresses out of frame.
               </span>
             </label>
 
