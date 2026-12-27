@@ -34,7 +34,7 @@ import {
   type MetricUnavailableReason,
   type UnavailableReasonKind,
 } from '../utils/impactMetrics';
-import { ImpactProfileSwitcher, type ImpactProfileMode } from './ImpactProfileSwitcher';
+import type { ImpactProfileMode } from './ImpactProfileSwitcher';
 
 interface ImpactBreakdownProps {
   sortedItems: WasteItem[];
@@ -678,14 +678,8 @@ export function ImpactBreakdown({
   onSortAllRemaining,
   hasRemaining,
   profileMode: controlledProfileMode,
-  onProfileModeChange,
 }: ImpactBreakdownProps) {
-  const [internalProfileMode, setInternalProfileMode] = useState<ImpactProfileMode>('user');
-  const profileMode = controlledProfileMode ?? internalProfileMode;
-  const setProfileMode = (next: ImpactProfileMode) => {
-    if (onProfileModeChange) onProfileModeChange(next);
-    else setInternalProfileMode(next);
-  };
+  const profileMode = controlledProfileMode ?? 'user';
 
   // Single shared calculation pipeline for both User Mode and Developer Mode
   const summary = calculateImpactSummary(sortedItems);
@@ -728,30 +722,13 @@ export function ImpactBreakdown({
     URL.revokeObjectURL(url);
   };
 
-  const mobileSwitcher = (
-    <div className="sm:hidden">
-      <ImpactProfileSwitcher
-        value={profileMode}
-        onChange={setProfileMode}
-        compact
-        testIdPrefix="profile-switcher-mobile"
-      />
-    </div>
-  );
-
   if (sortedItems.length === 0) {
     return (
       <section
         id="impact"
         data-impact-profile={profileMode}
-        className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-6"
+        className="scroll-mt-32 sm:scroll-mt-20 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-6"
       >
-        <div className="flex items-center justify-between gap-3 sm:hidden">
-          <p className="text-xs font-medium tracking-wide text-[#52c790]">
-            Environmental Impact Breakdown
-          </p>
-          {mobileSwitcher}
-        </div>
 
         {isDeveloperMode ? (
           <>
@@ -816,7 +793,7 @@ export function ImpactBreakdown({
     <section
       id="impact"
       data-impact-profile={profileMode}
-      className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-10"
+      className="scroll-mt-32 sm:scroll-mt-20 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-10"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
@@ -842,7 +819,6 @@ export function ImpactBreakdown({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {mobileSwitcher}
           {hasRemaining && (
             <button
               type="button"

@@ -65,7 +65,7 @@ export function SpecialWasteToast({
 
   return (
     <div
-      className="fixed top-[72px] left-1/2 -translate-x-1/2 z-50 w-[min(92vw,440px)] pointer-events-none"
+      className="fixed top-[calc(env(safe-area-inset-top)+126px)] sm:top-[calc(env(safe-area-inset-top)+72px)] left-1/2 -translate-x-1/2 z-50 w-[min(92vw,440px)] pointer-events-none"
       aria-live="polite"
       aria-atomic="true"
     >

@@ -46,6 +46,10 @@
   button, a, input, select, textarea {
     outline-color: var(--color-wet);
   }
+
+  button, a, [role="button"], [role="tab"] {
+    touch-action: manipulation;
+  }
 }
 
 .tabular-nums {
@@ -1141,6 +1145,12 @@
   padding-inline: 58px;
   font-size: 0.9375rem;
   transition: background-color 200ms ease;
+}
+
+@media (max-width: 639px) {
+  .sortx-search-input {
+    font-size: 16px;
+  }
 }
 
 .sortx-search-input::placeholder {

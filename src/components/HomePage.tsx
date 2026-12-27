@@ -742,13 +742,14 @@ export function HomePage({
       <header
         data-testid="home-header"
         data-mobile-hidden={mobileHeaderHidden ? 'true' : 'false'}
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
         className={`sticky top-0 z-40 bg-[var(--color-canvas)]/95 backdrop-blur-md border-b border-[var(--color-line)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:translate-y-0 lg:pointer-events-auto ${
           mobileHeaderHidden
             ? '-translate-y-full pointer-events-none'
             : 'translate-y-0 pointer-events-auto'
         }`}
       >
-        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-3 lg:gap-6">
+        <div className="max-w-[1240px] mx-auto px-3 min-[380px]:px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-2 sm:gap-3 lg:gap-6">
           <a
             href="#top"
             className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--color-ink)] whitespace-nowrap shrink-0"
@@ -1489,7 +1490,7 @@ export function HomePage({
             aria-hidden={!visible}
             tabIndex={visible ? 0 : -1}
             onClick={handleBackToTop}
-            className={`fixed bottom-5 right-4 sm:bottom-7 sm:right-7 z-40 inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] px-3.5 sm:px-4 rounded-full bg-[var(--color-ink)] text-white text-xs sm:text-sm font-semibold border border-white/15 shadow-[0_14px_32px_-8px_rgba(18,32,25,0.44)] hover:bg-[var(--color-wet)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-wet)] focus-visible:ring-offset-2 transition-all duration-200 cursor-pointer ${
+            className={`fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] sm:bottom-[max(1.75rem,env(safe-area-inset-bottom))] sm:right-[max(1.75rem,env(safe-area-inset-right))] z-40 inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] px-3.5 sm:px-4 rounded-full bg-[var(--color-ink)] text-white text-xs sm:text-sm font-semibold border border-white/15 shadow-[0_14px_32px_-8px_rgba(18,32,25,0.44)] hover:bg-[var(--color-wet)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-wet)] focus-visible:ring-offset-2 transition-all duration-200 cursor-pointer ${
               visible
                 ? 'opacity-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 translate-y-3 pointer-events-none'

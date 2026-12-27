@@ -50,6 +50,17 @@ function findStepTarget(step: TourStepDefinition | undefined): HTMLElement | nul
   return primary;
 }
 
+function getStickyTopOffset(): number {
+  if (typeof document !== 'undefined') {
+    const header = document.querySelector<HTMLElement>('header');
+    if (header) {
+      const h = header.getBoundingClientRect().height;
+      if (h > 0) return Math.round(h + 12);
+    }
+  }
+  return typeof window !== 'undefined' && window.innerWidth < 640 ? 128 : 76;
+}
+
 export function AiSorterGuidedTour({
   open,
   phase,
@@ -105,7 +116,8 @@ export function AiSorterGuidedTour({
       rect.height,
       window.innerHeight,
       document.documentElement.scrollHeight,
-      activeStep.preferredPlacement
+      activeStep.preferredPlacement,
+      getStickyTopOffset()
     );
 
     const prefersReducedMotion =
@@ -224,13 +236,15 @@ export function AiSorterGuidedTour({
   const progressPct =
     phase === 'complete' ? 100 : Math.round(((stepIndex + 1) / steps.length) * 100);
 
+  const stickyTopOffset = getStickyTopOffset();
   const tooltipPos: TooltipPositionResult | null =
     phase === 'steps' && spotlightRect && activeStep
       ? computeTooltipPosition(
           spotlightRect,
           tooltipSize,
           viewport,
-          activeStep.preferredPlacement
+          activeStep.preferredPlacement,
+          { stickyTopOffset }
         )
       : null;
 

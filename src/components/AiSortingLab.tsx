@@ -163,6 +163,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     resolveIntroVisitMode(Boolean(fromLanding))
   );
   const introTrackRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const headerLogoRef = useRef<HTMLButtonElement>(null);
   const autoSortTimerRef = useRef<number | null>(null);
   const userInterruptedRef = useRef(false);
@@ -171,6 +172,9 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     w: typeof window !== 'undefined' ? window.innerWidth : 1440,
     h: typeof window !== 'undefined' ? window.innerHeight : 900,
   }));
+  const [headerHeight, setHeaderHeight] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 112 : 64
+  );
   const [logoAnchor, setLogoAnchor] = useState<{ cx: number; cy: number }>({
     cx: 68,
     cy: 32,
@@ -232,12 +236,19 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     markIntroSeen();
   }, []);
 
-  // Measure viewport & header SORTX button center for seamless morph landing
+  // Measure viewport, fixed header height & header SORTX button center for seamless morph landing
   const measureGeometry = useCallback(() => {
     if (typeof window === 'undefined') return;
     const w = window.innerWidth;
     const h = window.innerHeight;
     setViewport({ w, h });
+    if (headerRef.current) {
+      const hRect = headerRef.current.getBoundingClientRect();
+      if (hRect.height > 0) {
+        const rounded = Math.round(hRect.height);
+        setHeaderHeight((prev) => (prev === rounded ? prev : rounded));
+      }
+    }
     if (headerLogoRef.current) {
       const rect = headerLogoRef.current.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -249,7 +260,17 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
   useEffect(() => {
     measureGeometry();
     window.addEventListener('resize', measureGeometry);
-    return () => window.removeEventListener('resize', measureGeometry);
+    window.addEventListener('orientationchange', measureGeometry);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && headerRef.current) {
+      ro = new ResizeObserver(measureGeometry);
+      ro.observe(headerRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', measureGeometry);
+      window.removeEventListener('orientationchange', measureGeometry);
+      ro?.disconnect();
+    };
   }, [measureGeometry]);
 
   // Track normalized scroll progress across the sticky 250vh intro track
@@ -379,14 +400,21 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     }
   }, [tourState.open, tourState.phase, tourState.stepIndex]);
 
-  // Delay guided tour auto-launch until user enters the theater/search workspace
+  // Delay guided tour auto-launch until user enters the theater/search workspace (fires once per visit)
+  const tourAutoLaunchedRef = useRef(false);
   useEffect(() => {
-    if (typeof window === 'undefined' || !effectiveInWorkspace) return;
+    if (typeof window === 'undefined' || !effectiveInWorkspace || tourAutoLaunchedRef.current) {
+      return;
+    }
     if (!shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)) {
       return;
     }
     const timer = window.setTimeout(() => {
-      if (shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)) {
+      if (
+        !tourAutoLaunchedRef.current &&
+        shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)
+      ) {
+        tourAutoLaunchedRef.current = true;
         setTourState(createInitialTourState(true));
       }
     }, 320);
@@ -688,8 +716,11 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
   // Interpolate full-screen 3D stage -> elevated theater frame directly beneath fixed header
   const padX = viewport.w >= 768 ? 40 : viewport.w >= 640 ? 24 : 16;
   const theaterW = Math.max(280, Math.min(1320, viewport.w) - padX * 2);
-  const theaterH = Math.round(Math.min(460, Math.max(300, viewport.h * 0.48)));
-  const theaterTop = 76;
+  const theaterTop = headerHeight + 12;
+  const theaterH =
+    viewport.h < 520
+      ? Math.round(Math.min(320, Math.max(190, viewport.h - theaterTop - 16)))
+      : Math.round(Math.min(460, Math.max(280, viewport.h * 0.48)));
   const theaterLeft = Math.round((viewport.w - theaterW) / 2);
 
   const tStage = choreography.theaterProgress;
@@ -724,13 +755,17 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
       <LabAmbientBackground />
 
       {/* ── Fixed Top Bar (smoothly fades in as theater settles; SORTX lands top-left) ── */}
-      <header className="fixed top-0 left-0 right-0 z-40 pointer-events-none">
+      <header
+        ref={headerRef}
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className="fixed top-0 left-0 right-0 z-40 pointer-events-none"
+      >
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-[#0e1613]/92 backdrop-blur-md border-b border-[var(--color-lab-border)]"
           style={{ opacity: choreography.headerChromeOpacity }}
         />
-        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 h-16 flex items-center justify-between gap-3 lg:gap-6">
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 py-2.5 sm:py-0 min-h-16 sm:h-16 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 lg:gap-x-6">
           <button
             ref={headerLogoRef}
             type="button"
@@ -748,7 +783,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                   ? `rgba(167, 243, 208, ${(0.22 * (1 - choreography.headerChromeOpacity)).toFixed(3)})`
                   : 'transparent',
             }}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors rounded-lg border px-2.5 py-1 -ml-2.5"
+            className="order-1 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors rounded-lg border px-2.5 py-1 -ml-2.5"
           >
             SORTX
           </button>
@@ -758,7 +793,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
               opacity: choreography.headerControlsOpacity,
               pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
             }}
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-lab-muted)]"
+            className="order-2 hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-lab-muted)]"
           >
             <button
               type="button"
@@ -791,25 +826,30 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
             </button>
           </nav>
 
-          <div
-            style={{
-              opacity: choreography.headerControlsOpacity,
-              pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
-            }}
-            className="flex items-center gap-2.5 sm:gap-3 shrink-0"
-          >
-            <ImpactProfileSwitcher
-              value={impactProfile}
-              onChange={handleImpactProfileChange}
-              className="hidden sm:inline-grid"
-              testIdPrefix="profile-switcher"
-            />
+          <div className="contents sm:flex sm:items-center sm:gap-3 sm:shrink-0 sm:order-3">
+            <div
+              style={{
+                opacity: choreography.headerControlsOpacity,
+                pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
+              }}
+              className="order-3 w-full flex justify-center sm:order-none sm:w-auto sm:justify-end"
+            >
+              <ImpactProfileSwitcher
+                value={impactProfile}
+                onChange={handleImpactProfileChange}
+                testIdPrefix="profile-switcher"
+              />
+            </div>
 
             <button
               type="button"
               data-testid="header-sort-all-btn"
               onClick={remainingCatalogItems.length > 0 ? handleSortAllRemaining : handleReset}
-              className="sortx-pearl-btn shrink-0"
+              style={{
+                opacity: choreography.headerControlsOpacity,
+                pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
+              }}
+              className="order-2 sm:order-none sortx-pearl-btn shrink-0"
             >
               <div className="sortx-pearl-wrap">
                 <p>
@@ -875,7 +915,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
             className="relative w-full"
             style={{ height: '250vh' }}
           >
-            <div className="sticky top-0 h-screen w-full overflow-hidden">
+            <div className="sticky top-0 h-screen supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden">
               {/* Morphing 3D Stage Frame */}
               <section
                 data-testid="sorting-stage-frame"
@@ -925,7 +965,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                       <div
                         data-testid="idle-tour-badge"
                         style={{
-                          top: `${Math.round(74 * (1 - tStage) + 16 * tStage)}px`,
+                          top: `${Math.round((headerHeight + 10) * (1 - tStage) + 16 * tStage)}px`,
                         }}
                         className="absolute left-3 sm:left-6 z-10 pointer-events-none inline-flex items-center gap-1.5 text-[11px] font-medium text-[#e9f4ee] bg-[#0e1613]/78 backdrop-blur-md border border-white/15 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 whitespace-nowrap"
                       >
@@ -940,7 +980,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                   {/* Garden Theme Switcher & Audio Toggle (top-right corner of stage, aligned with badge) */}
                   <div
                     style={{
-                      top: `${Math.round(74 * (1 - tStage) + 16 * tStage)}px`,
+                      top: `${Math.round((headerHeight + 10) * (1 - tStage) + 16 * tStage)}px`,
                     }}
                     className="absolute right-3 sm:right-6 z-10 flex items-center gap-2"
                   >
@@ -978,7 +1018,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                   <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-8 sm:right-8 z-10 flex items-center justify-between gap-3 pointer-events-none">
                     <div
                       data-tour="four-bin-counters"
-                      className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto"
+                      className="pointer-events-auto grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-x-4 gap-y-1 sm:gap-x-3 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto"
                     >
                       <span className="inline-flex items-center gap-1.5 font-semibold text-[#6dbaf0] tabular-nums whitespace-nowrap">
                         <Recycle className="w-3.5 h-3.5" />
@@ -1316,7 +1356,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
         {/* ── Waste Catalog Section (Filter Tabs glued directly above cards) ── */}
         <section
           id="catalog"
-          className="scroll-mt-20 max-w-[1320px] mx-auto px-6 md:px-10 pt-6 pb-10"
+          className="scroll-mt-32 sm:scroll-mt-20 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 pt-6 pb-10"
         >
           <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
@@ -1492,7 +1532,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
       </main>
 
       <footer className="relative z-10 border-t border-[var(--color-lab-border)] bg-[#0b120f]/92 backdrop-blur-sm">
-        <div className="max-w-[1320px] mx-auto px-6 md:px-10 pr-20 sm:pr-28 md:pr-32 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 pr-20 sm:pr-28 md:pr-32 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
           <p>
             <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
           </p>

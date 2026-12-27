@@ -139,6 +139,15 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
     preferredPlacement: 'bottom',
     padding: 6,
   },
+  {
+    id: 'impact-profile-modes',
+    targetSelector: '[data-testid="profile-switcher"]',
+    title: 'User & Developer Modes',
+    description:
+      'Switch between User Mode for a simple environmental impact summary and Developer Mode for calculation methodology, emission factors, and technical details.',
+    preferredPlacement: 'bottom',
+    padding: 6,
+  },
 ];
 
 function getDefaultStorage(): StorageLike | null {

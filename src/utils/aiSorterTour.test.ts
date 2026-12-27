@@ -68,6 +68,13 @@ test('tour state machine advances through all steps to completion and retreats c
   const total = AI_SORTER_TOUR_STEPS.length;
   assert.ok(total >= 8, 'expected comprehensive walkthrough steps for Try SortX AI features');
 
+  const profileStep = AI_SORTER_TOUR_STEPS.find((s) => s.id === 'impact-profile-modes');
+  assert.ok(profileStep, 'expected guided tour to include User & Developer modes step');
+  assert.equal(profileStep.targetSelector, '[data-testid="profile-switcher"]');
+  assert.equal(profileStep.fallbackSelector, undefined);
+  assert.match(profileStep.description, /User Mode/i);
+  assert.match(profileStep.description, /Developer Mode/i);
+
   let state = createInitialTourState(true);
   assert.equal(state.stepIndex, 0);
   assert.equal(state.phase, 'steps');

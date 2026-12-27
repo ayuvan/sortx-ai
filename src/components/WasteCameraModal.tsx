@@ -210,7 +210,7 @@ export function WasteCameraModal({
         aria-labelledby="waste-camera-modal-title"
         data-testid="waste-camera-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[calc(100vh-2rem)] flex flex-col rounded-2xl border border-[#2d4a3d] bg-[#0e1a15]/96 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-white"
+        className="w-full max-w-xl max-h-[calc(100vh-2rem)] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)] flex flex-col rounded-2xl border border-[#2d4a3d] bg-[#0e1a15]/96 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-white"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
