@@ -1563,4 +1563,24 @@
   }
 }
 
+/* ── Impact Metrics Profile Switch Transition ── */
+@keyframes sortxProfileFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 
+.sortx-profile-fade {
+  animation: sortxProfileFade 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortx-profile-fade {
+    animation: none !important;
+  }
+}

@@ -43,6 +43,7 @@ import { SortingStage, type StageStatus } from '../three/SortingStage';
 import { GuideSearch } from './GuideSearch';
 import { StageErrorBoundary } from './StageErrorBoundary';
 import { ImpactBreakdown } from './ImpactBreakdown';
+import { ImpactProfileSwitcher, type ImpactProfileMode } from './ImpactProfileSwitcher';
 import { WasteFileUploader } from './WasteFileUploader';
 import { MultiImageWasteUploader } from './MultiImageWasteUploader';
 import { ReviewerPanel } from './ReviewerPanel';
@@ -172,6 +173,9 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
   // Calm task-based input hub tab state (Search | Photo Scan | Batch List)
   const [activeInputTab, setActiveInputTab] = useState<'search' | 'photo' | 'batch'>('search');
+
+  // Impact Metrics profile mode (defaults to User Mode on open)
+  const [impactProfile, setImpactProfile] = useState<ImpactProfileMode>('user');
 
   // Page-scoped First-Time User Guided Tour (ONLY on Try SortX AI page)
   const [tourState, setTourState] = useState<TourFlowState>(() => createInitialTourState(false));
@@ -371,6 +375,25 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     target?.scrollIntoView({ behavior, block: 'start' });
   }, []);
 
+  const handleImpactProfileChange = useCallback(
+    (nextMode: ImpactProfileMode) => {
+      setImpactProfile(nextMode);
+      if (typeof window === 'undefined') return;
+      const impactEl = document.getElementById('impact');
+      if (!impactEl) return;
+      const rect = impactEl.getBoundingClientRect();
+      // Gently bring the Impact section into view when switching from above or below
+      if (rect.top > window.innerHeight * 0.65 || rect.bottom < 80) {
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        impactEl.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    },
+    []
+  );
+
   const handleReset = () => {
     setSortedItems([]);
     setPendingQueue([]);
@@ -463,7 +486,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
       {/* ── Top Bar ── */}
       <header className="sticky top-0 z-40 bg-[#0e1613]/92 backdrop-blur-md border-b border-[var(--color-lab-border)]">
-        <div className="max-w-[1320px] mx-auto px-6 md:px-10 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 h-16 flex items-center justify-between gap-3 lg:gap-6">
           <button
             type="button"
             onClick={onBackHome}
@@ -472,7 +495,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             SORTX
           </button>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--color-lab-muted)]">
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-lab-muted)]">
             <button
               type="button"
               onClick={() => scrollToLabSection('stage-top')}
@@ -504,22 +527,31 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </button>
           </nav>
 
-          <button
-            type="button"
-            data-testid="header-sort-all-btn"
-            onClick={remainingCatalogItems.length > 0 ? handleSortAllRemaining : handleReset}
-            className="sortx-pearl-btn shrink-0"
-          >
-            <div className="sortx-pearl-wrap">
-              <p>
-                <span className="sortx-pearl-spark sortx-pearl-spark-idle" aria-hidden="true">✧</span>
-                <span className="sortx-pearl-spark sortx-pearl-spark-hover" aria-hidden="true">✦</span>
-                {remainingCatalogItems.length > 0
-                  ? `Sort All (${remainingCatalogItems.length})`
-                  : 'Reset Lab'}
-              </p>
-            </div>
-          </button>
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <ImpactProfileSwitcher
+              value={impactProfile}
+              onChange={handleImpactProfileChange}
+              className="hidden sm:inline-grid"
+              testIdPrefix="profile-switcher"
+            />
+
+            <button
+              type="button"
+              data-testid="header-sort-all-btn"
+              onClick={remainingCatalogItems.length > 0 ? handleSortAllRemaining : handleReset}
+              className="sortx-pearl-btn shrink-0"
+            >
+              <div className="sortx-pearl-wrap">
+                <p>
+                  <span className="sortx-pearl-spark sortx-pearl-spark-idle" aria-hidden="true">✧</span>
+                  <span className="sortx-pearl-spark sortx-pearl-spark-hover" aria-hidden="true">✦</span>
+                  {remainingCatalogItems.length > 0
+                    ? `Sort All (${remainingCatalogItems.length})`
+                    : 'Reset Lab'}
+                </p>
+              </div>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1005,6 +1037,8 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
           sortedItems={sortedItems}
           onSortAllRemaining={handleSortAllRemaining}
           hasRemaining={remainingCatalogItems.length > 0}
+          profileMode={impactProfile}
+          onProfileModeChange={handleImpactProfileChange}
         />
       </main>
 
