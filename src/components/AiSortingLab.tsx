@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  Compass,
   Gauge,
   Leaf,
   Play,
@@ -25,6 +26,16 @@ import {
 import type { FoundResponse } from '../utils/wasteSearch';
 import type { PaceMode } from '../utils/trajectoryMath';
 import type { GardenTheme } from '../three/gardenBackgrounds';
+import {
+  advanceTourState,
+  createInitialTourState,
+  hasCompletedOrSkippedAiSorterTour,
+  isTrySortxAiRoute,
+  retreatTourState,
+  saveAiSorterTourStatus,
+  shouldAutoLaunchAiSorterTour,
+  type TourFlowState,
+} from '../utils/aiSorterTour';
 import { SortingStage, type StageStatus } from '../three/SortingStage';
 import { GuideSearch } from './GuideSearch';
 import { StageErrorBoundary } from './StageErrorBoundary';
@@ -33,6 +44,7 @@ import { WasteFileUploader } from './WasteFileUploader';
 import { MultiImageWasteUploader } from './MultiImageWasteUploader';
 import { ReviewerPanel } from './ReviewerPanel';
 import { LabAmbientBackground } from './LabAmbientBackground';
+import { AiSorterGuidedTour } from './AiSorterGuidedTour';
 
 const IDLE_STAGE: StageStatus = {
   phase: 'idle',
@@ -154,6 +166,66 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
   // Reviewer panel modal
   const [reviewerOpen, setReviewerOpen] = useState(false);
+
+  // Page-scoped First-Time User Guided Tour (ONLY on Try SortX AI page)
+  const [tourState, setTourState] = useState<TourFlowState>(() => createInitialTourState(false));
+  const [tourSeen, setTourSeen] = useState<boolean>(() => hasCompletedOrSkippedAiSorterTour());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)) {
+        setTourState(createInitialTourState(true));
+      }
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => {
+      if (!isTrySortxAiRoute(window.location.hash, window.location.search)) {
+        setTourState((prev) => (prev.open ? createInitialTourState(false) : prev));
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const handleTourNext = useCallback(() => {
+    setTourState((prev) => {
+      const next = advanceTourState(prev);
+      if (next.phase === 'complete' || !next.open) {
+        saveAiSorterTourStatus('completed');
+        setTourSeen(true);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleTourBack = useCallback(() => {
+    setTourState((prev) => retreatTourState(prev));
+  }, []);
+
+  const handleTourSkip = useCallback(() => {
+    saveAiSorterTourStatus('skipped');
+    setTourSeen(true);
+    setTourState(createInitialTourState(false));
+  }, []);
+
+  const handleTourComplete = useCallback(() => {
+    saveAiSorterTourStatus('completed');
+    setTourSeen(true);
+    setTourState(createInitialTourState(false));
+  }, []);
+
+  const handleReplayTour = useCallback(() => {
+    setReviewerOpen(false);
+    setTourState(createInitialTourState(true));
+  }, []);
 
   useEffect(() => {
     try {
@@ -468,7 +540,10 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
           {/* 4-Bin Counters & Orbit Hint */}
           <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-8 sm:right-8 z-10 flex items-center justify-between gap-3 pointer-events-none">
-            <div className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto">
+            <div
+              data-tour="four-bin-counters"
+              className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto"
+            >
               <span className="inline-flex items-center gap-1.5 font-semibold text-[#6dbaf0] tabular-nums whitespace-nowrap">
                 <Recycle className="w-3.5 h-3.5" />
                 Dry: <span data-testid="dry-bin-count">{counts.dry}</span>
@@ -616,6 +691,21 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
         {/* ── Search Guide, Catalog & Custom Uploads ── */}
         <section id="catalog" className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--color-lab-muted)]">
+              Try SortX AI · Search items, scan photos, or sort from the catalog
+            </p>
+            <button
+              type="button"
+              onClick={handleReplayTour}
+              data-testid="replay-tour-btn"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--color-lab-border)] bg-[var(--color-lab-surface)]/85 text-[#9fe5c2] hover:text-white hover:border-[#4ec48d] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>{tourSeen ? 'Replay Guide' : 'Take a Tour'}</span>
+            </button>
+          </div>
+
           <GuideSearch
             key={resetSignal}
             onFound={(found) => enqueueItems([buildWasteItemFromGuide(found)])}
@@ -636,6 +726,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
           {/* Toolbar Row: 4-Bin Filter Tabs + Batch & Reviewer Actions */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
             <div
+              data-tour="catalog-filter-tabs"
               className="inline-flex flex-wrap items-center p-1 bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] rounded-lg"
               role="tablist"
               aria-label="Filter waste items"
@@ -679,6 +770,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
               )}
               <button
                 type="button"
+                data-tour="review-reports-btn"
                 onClick={() => setReviewerOpen(true)}
                 className="px-3.5 py-2 text-xs font-medium border border-[var(--color-lab-border)] text-[var(--color-lab-muted)] rounded-lg hover:text-white hover:border-[#4b6a5d] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
@@ -687,6 +779,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
               </button>
               <button
                 type="button"
+                data-tour="reset-lab-btn"
                 onClick={handleReset}
                 className="px-3.5 py-2 text-xs font-medium border border-[var(--color-lab-border)] text-[var(--color-lab-muted)] rounded-lg hover:text-white hover:border-[#4b6a5d] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
@@ -889,6 +982,15 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
       )}
 
       <ReviewerPanel open={reviewerOpen} onClose={() => setReviewerOpen(false)} />
+      <AiSorterGuidedTour
+        open={tourState.open}
+        phase={tourState.phase}
+        stepIndex={tourState.stepIndex}
+        onNext={handleTourNext}
+        onBack={handleTourBack}
+        onSkip={handleTourSkip}
+        onComplete={handleTourComplete}
+      />
     </div>
   );
 }

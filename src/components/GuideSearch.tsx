@@ -229,6 +229,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
           </label>
           <input
             id="custom-waste-input"
+            data-tour="waste-search-input"
             type="text"
             maxLength={80}
             value={queryInput}
@@ -243,6 +244,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
         </div>
         <button
           type="submit"
+          data-tour="check-bin-btn"
           disabled={queryLoading}
           className="px-5 py-2.5 text-sm font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4ec48d] transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
         >

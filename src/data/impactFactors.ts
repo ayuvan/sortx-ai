@@ -1,4 +1,4 @@
-import type { MaterialStream, WasteCategory } from './wasteCatalog';
+import type { MaterialStream, WasteCategory } from './wasteCatalog.ts';
 
 /**
  * Exact physical unit conversion constants used to convert published

@@ -514,6 +514,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
         role="region"
         aria-label="Waste image upload dropzone"
         data-testid="multi-image-dropzone"
+        data-tour="image-upload-zone"
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -561,6 +562,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
               disabled={!canAddMore}
               onClick={() => setCameraOpen(true)}
               data-testid="multi-image-camera-btn"
+              data-tour="camera-capture-btn"
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#3ba976] text-[#09140f] hover:bg-[#4ec48d] transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Camera className="w-3.5 h-3.5" />
@@ -571,6 +573,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
               disabled={!canAddMore}
               onClick={() => fileInputRef.current?.click()}
               data-testid="multi-image-browse-btn"
+              data-tour="multi-image-browse-btn"
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#1c3329] border border-[#3a6352] text-white hover:bg-[#244235] hover:border-[#5cd69d] transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <ImagePlus className="w-3.5 h-3.5 text-[#7de0b1]" />

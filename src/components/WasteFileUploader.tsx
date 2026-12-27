@@ -131,6 +131,7 @@ export function WasteFileUploader({ onEnqueueBatch }: WasteFileUploaderProps) {
   return (
     <div className="mb-8">
       <div
+        data-tour="import-waste-list"
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
