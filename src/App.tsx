@@ -38,6 +38,7 @@ export default function App() {
   const [view, setView] = useState<SiteView>(getInitialView);
   const [skipWelcome, setSkipWelcome] = useState(false);
   const [hasVisitedSortx, setHasVisitedSortx] = useState<boolean>(readSortxHistory);
+  const [enteredViaLanding, setEnteredViaLanding] = useState(false);
   const viewRef = useRef<SiteView>(view);
   viewRef.current = view;
 
@@ -48,9 +49,11 @@ export default function App() {
         if (viewRef.current === 'home' && next === 'ai-lab') {
           recordSortxHistory();
           setHasVisitedSortx(true);
+          setEnteredViaLanding(true);
         }
         if (viewRef.current === 'ai-lab' && next === 'home') {
           setSkipWelcome(true);
+          setEnteredViaLanding(false);
         }
         setView(next);
       }
@@ -63,9 +66,11 @@ export default function App() {
     if (viewRef.current === 'home' && next === 'ai-lab') {
       recordSortxHistory();
       setHasVisitedSortx(true);
+      setEnteredViaLanding(true);
     }
     if (viewRef.current === 'ai-lab' && next === 'home') {
       setSkipWelcome(true);
+      setEnteredViaLanding(false);
     }
     setView(next);
     window.location.hash = next === 'ai-lab' ? '#/ai-sorter' : '#/';
@@ -76,7 +81,10 @@ export default function App() {
     <>
       <PixelCursor />
       {view === 'ai-lab' ? (
-        <AiSortingLab onBackHome={() => navigateTo('home')} />
+        <AiSortingLab
+          onBackHome={() => navigateTo('home')}
+          fromLanding={enteredViaLanding}
+        />
       ) : (
         <HomePage
           onLaunchAiLab={() => navigateTo('ai-lab')}

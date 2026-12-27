@@ -187,6 +187,7 @@ export function SortingStage({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
+    controls.enableZoom = false;
     controls.minDistance = 6.2;
     controls.maxDistance = 24.5;
     controls.minPolarAngle = 0.48;
@@ -1034,17 +1035,34 @@ export function SortingStage({
     };
     controls.addEventListener('change', handleControlsChange);
 
+    let lastSizeW = Math.round(width);
+    let lastSizeH = Math.round(height);
     const handleResize = () => {
       if (!mount || disposed) return;
-      const w = Math.max(320, mount.clientWidth);
-      const h = Math.max(320, mount.clientHeight);
-      camera.aspect = w / h;
-      camera.position.z = Math.max(camera.position.z, getFramedZ(w / h));
+      const w = Math.max(240, Math.round(mount.clientWidth));
+      const h = Math.max(240, Math.round(mount.clientHeight));
+      if (w === lastSizeW && h === lastSizeH) return;
+      lastSizeW = w;
+      lastSizeH = h;
+      const aspect = w / h;
+      camera.aspect = aspect;
+      if (!isUserDragging) {
+        camera.position.z = getFramedZ(aspect);
+        camera.position.y = getFramedY(aspect);
+      }
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
+      renderer.render(scene, camera);
       requestRender();
     };
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            handleResize();
+          })
+        : null;
+    resizeObserver?.observe(mount);
 
     const handleContextLost = (e: Event) => {
       e.preventDefault();
@@ -1068,6 +1086,7 @@ export function SortingStage({
       controls.removeEventListener('end', handleControlsEnd);
       controls.dispose();
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       clearActiveMesh();
       activeGarden.dispose();

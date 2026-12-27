@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -15,7 +15,6 @@ import {
   Trees,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import { calculateItemImpact } from '../data/impactFactors';
 import {
@@ -49,6 +48,25 @@ import { MultiImageWasteUploader } from './MultiImageWasteUploader';
 import { ReviewerPanel } from './ReviewerPanel';
 import { LabAmbientBackground } from './LabAmbientBackground';
 import { AiSorterGuidedTour } from './AiSorterGuidedTour';
+import { SpecialWasteToast } from './SpecialWasteToast';
+import { BackToTopButton } from './BackToTopButton';
+import { DotField } from './DotField';
+import { GlitchSortxTitle, SortxWelcomeCaption } from './SortxWelcomeGlitch';
+import {
+  AUTO_SORT_AFTER_CURSOR_MS,
+  computeIntroScrollChoreography,
+  markIntroSeen,
+  resolveIntroVisitMode,
+  type IntroVisitMode,
+} from '../utils/sortxIntroSequence';
+import {
+  advanceWarningToastQueue,
+  buildSpecialWasteToast,
+  createWarningToastQueueState,
+  enqueueWarningToast,
+  shouldEmitSpecialWasteToast,
+  type WarningToastQueueState,
+} from '../utils/warningToastQueue';
 
 const IDLE_STAGE: StageStatus = {
   phase: 'idle',
@@ -62,6 +80,7 @@ const IDLE_STAGE: StageStatus = {
 
 interface AiSortingLabProps {
   onBackHome: () => void;
+  fromLanding?: boolean;
 }
 
 const STORAGE_KEY = 'data-dynamos-sorted-items-v2';
@@ -139,7 +158,25 @@ function renderBinIcon(category: WasteCategory, className = 'w-3.5 h-3.5') {
   return <Shield className={className} />;
 }
 
-export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
+export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabProps) {
+  const [visitMode] = useState<IntroVisitMode>(() =>
+    resolveIntroVisitMode(Boolean(fromLanding))
+  );
+  const introTrackRef = useRef<HTMLDivElement>(null);
+  const headerLogoRef = useRef<HTMLButtonElement>(null);
+  const autoSortTimerRef = useRef<number | null>(null);
+  const userInterruptedRef = useRef(false);
+
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    h: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
+  const [logoAnchor, setLogoAnchor] = useState<{ cx: number; cy: number }>({
+    cx: 68,
+    cy: 32,
+  });
+  const [introProgress, setIntroProgress] = useState(0);
+
   const [sortedItems, setSortedItems] = useState<WasteItem[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -165,7 +202,10 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   const [gardenTheme, setGardenTheme] = useState<GardenTheme>(() =>
     Math.random() < 0.5 ? 'sakura' : 'voxel'
   );
-  const [dismissedWarningKey, setDismissedWarningKey] = useState<string | null>(null);
+  const [warningQueueState, setWarningQueueState] = useState<WarningToastQueueState>(
+    createWarningToastQueueState
+  );
+  const labRootRef = useRef<HTMLDivElement>(null);
   const [resetSignal, setResetSignal] = useState(0);
 
   // Reviewer panel modal
@@ -180,6 +220,146 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   // Page-scoped First-Time User Guided Tour (ONLY on Try SortX AI page)
   const [tourState, setTourState] = useState<TourFlowState>(() => createInitialTourState(false));
   const [tourSeen, setTourSeen] = useState<boolean>(() => hasCompletedOrSkippedAiSorterTour());
+
+  const choreography = useMemo(
+    () => computeIntroScrollChoreography(stageFailed ? 1 : introProgress),
+    [stageFailed, introProgress]
+  );
+  const effectiveInWorkspace = stageFailed || choreography.inWorkspace;
+
+  // Record intro seen after initial mode has been captured cleanly (StrictMode-safe)
+  useEffect(() => {
+    markIntroSeen();
+  }, []);
+
+  // Measure viewport & header SORTX button center for seamless morph landing
+  const measureGeometry = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    setViewport({ w, h });
+    if (headerLogoRef.current) {
+      const rect = headerLogoRef.current.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setLogoAnchor({ cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    measureGeometry();
+    window.addEventListener('resize', measureGeometry);
+    return () => window.removeEventListener('resize', measureGeometry);
+  }, [measureGeometry]);
+
+  // Track normalized scroll progress across the sticky 250vh intro track
+  useEffect(() => {
+    if (stageFailed || typeof window === 'undefined') return;
+    let rafId = 0;
+
+    const updateProgress = () => {
+      rafId = 0;
+      const track = introTrackRef.current;
+      const vh = window.innerHeight || 1;
+      const travel = track ? Math.max(1, track.offsetHeight - vh) : Math.max(1, vh * 1.5);
+      const next = Math.min(1, Math.max(0, window.scrollY / travel));
+      setIntroProgress((prev) => (Math.abs(prev - next) < 0.0005 ? prev : next));
+    };
+
+    const scheduleUpdate = () => {
+      if (window.scrollY > 12) {
+        userInterruptedRef.current = true;
+        if (autoSortTimerRef.current !== null) {
+          window.clearTimeout(autoSortTimerRef.current);
+          autoSortTimerRef.current = null;
+        }
+      }
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [stageFailed]);
+
+  // Cancel repeat-visit auto-scroll if user starts interacting manually
+  useEffect(() => {
+    if (visitMode !== 'repeat' || typeof window === 'undefined') return;
+    const cancelAuto = () => {
+      userInterruptedRef.current = true;
+      if (autoSortTimerRef.current !== null) {
+        window.clearTimeout(autoSortTimerRef.current);
+        autoSortTimerRef.current = null;
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'ArrowDown' ||
+        e.key === 'PageDown' ||
+        e.key === ' ' ||
+        e.key === 'Spacebar'
+      ) {
+        cancelAuto();
+      }
+    };
+    window.addEventListener('wheel', cancelAuto, { passive: true });
+    window.addEventListener('touchmove', cancelAuto, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('wheel', cancelAuto);
+      window.removeEventListener('touchmove', cancelAuto);
+      window.removeEventListener('keydown', onKeyDown);
+      if (autoSortTimerRef.current !== null) {
+        window.clearTimeout(autoSortTimerRef.current);
+        autoSortTimerRef.current = null;
+      }
+    };
+  }, [visitMode]);
+
+  const getTheaterScrollY = useCallback(() => {
+    if (typeof window === 'undefined' || stageFailed) return 0;
+    const track = introTrackRef.current;
+    const vh = window.innerHeight || 1;
+    const travel = track ? Math.max(0, track.offsetHeight - vh) : Math.round(vh * 1.5);
+    return travel;
+  }, [stageFailed]);
+
+  const handleStartSortingScroll = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (autoSortTimerRef.current !== null) {
+      window.clearTimeout(autoSortTimerRef.current);
+      autoSortTimerRef.current = null;
+    }
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const targetY = getTheaterScrollY();
+    window.scrollTo({
+      top: targetY,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [getTheaterScrollY]);
+
+  const handleManualSortNow = useCallback(() => {
+    userInterruptedRef.current = true;
+    handleStartSortingScroll();
+  }, [handleStartSortingScroll]);
+
+  const handleCaptionAndCursorDone = useCallback(() => {
+    if (visitMode !== 'repeat' || stageFailed || typeof window === 'undefined') return;
+    if (userInterruptedRef.current || window.scrollY > 16) return;
+    autoSortTimerRef.current = window.setTimeout(() => {
+      autoSortTimerRef.current = null;
+      if (!userInterruptedRef.current && window.scrollY <= 16) {
+        handleStartSortingScroll();
+      }
+    }, AUTO_SORT_AFTER_CURSOR_MS);
+  }, [visitMode, stageFailed, handleStartSortingScroll]);
 
   // Automatically reveal the matching input tab whenever the guided tour highlights a feature inside it
   useEffect(() => {
@@ -199,8 +379,9 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     }
   }, [tourState.open, tourState.phase, tourState.stepIndex]);
 
+  // Delay guided tour auto-launch until user enters the theater/search workspace
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !effectiveInWorkspace) return;
     if (!shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)) {
       return;
     }
@@ -210,7 +391,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
       }
     }, 320);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [effectiveInWorkspace]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -288,8 +469,17 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   const enqueueItems = useCallback((items: WasteItem[]) => {
     if (items.length === 0) return;
     if (stageFailed) {
-      // No 3D view to animate them, so record the items straight away.
+      // No 3D view to animate them, so record the items straight away and queue warnings in order.
       setSortedItems((prev) => [...prev, ...items]);
+      const warningItems = items.filter((item) => shouldEmitSpecialWasteToast(item));
+      if (warningItems.length > 0) {
+        setWarningQueueState((prev) =>
+          warningItems.reduce(
+            (acc, item) => enqueueWarningToast(acc, buildSpecialWasteToast(item, item.id)),
+            prev
+          )
+        );
+      }
     } else {
       setInFlightIds((prev) => {
         const next = new Set(prev);
@@ -356,24 +546,32 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
   const handleSortAllRemaining = () => {
     enqueueItems(remainingCatalogItems);
-    const stageEl = document.getElementById('stage-top');
-    stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const scrollToLabSection = useCallback((sectionId: 'stage-top' | 'waste-catalog-list' | 'impact') => {
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+    window.scrollTo({
+      top: getTheaterScrollY(),
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  };
 
-    if (sectionId === 'stage-top') {
-      window.scrollTo({ top: 0, behavior });
-      return;
-    }
+  const scrollToLabSection = useCallback(
+    (sectionId: 'stage-top' | 'waste-catalog-list' | 'impact') => {
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
 
-    const target = document.getElementById(sectionId);
-    target?.scrollIntoView({ behavior, block: 'start' });
-  }, []);
+      if (sectionId === 'stage-top') {
+        window.scrollTo({ top: getTheaterScrollY(), behavior });
+        return;
+      }
+
+      const target = document.getElementById(sectionId);
+      target?.scrollIntoView({ behavior, block: 'start' });
+    },
+    [getTheaterScrollY]
+  );
 
   const handleImpactProfileChange = useCallback(
     (nextMode: ImpactProfileMode) => {
@@ -399,7 +597,7 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     setPendingQueue([]);
     setInFlightIds(new Set());
     setSelectedIds(new Set());
-    setDismissedWarningKey(null);
+    setWarningQueueState(createWarningToastQueueState());
     setResetSignal((s) => s + 1);
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -429,22 +627,33 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
   const activeCategory = stageStatus.activeItem?.category;
   const activeWarning = stageStatus.activeItem?.warning?.trim() || null;
-  const activeTip = stageStatus.activeItem?.preparationTip?.trim() || null;
-  const warningKey = stageStatus.activeItem && activeWarning ? stageStatus.activeItem.id : null;
-  const showWarningPopup = Boolean(
-    warningKey && warningKey !== dismissedWarningKey && stageStatus.phase !== 'idle'
-  );
+  const hasActiveSpecialHandling = shouldEmitSpecialWasteToast(stageStatus.activeItem);
 
+  // Enqueue a non-blocking Special Waste toast whenever a Special Waste / warning item is detected
   useEffect(() => {
-    if (!showWarningPopup || !warningKey) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDismissedWarningKey(warningKey);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showWarningPopup, warningKey]);
+    if (stageStatus.phase === 'idle') return;
+    const item = stageStatus.activeItem;
+    if (!shouldEmitSpecialWasteToast(item) || !item) return;
+    setWarningQueueState((prev) =>
+      enqueueWarningToast(prev, buildSpecialWasteToast(item, item.id))
+    );
+  }, [stageStatus.phase, stageStatus.activeItem]);
+
+  const handleToastDismissComplete = useCallback(() => {
+    setWarningQueueState((prev) => advanceWarningToastQueue(prev));
+  }, []);
+
+  const handleReplayActiveWarningToast = useCallback(() => {
+    const item = stageStatus.activeItem;
+    if (!item || !shouldEmitSpecialWasteToast(item)) return;
+    setWarningQueueState((prev) =>
+      enqueueWarningToast(
+        prev,
+        buildSpecialWasteToast(item, `${item.id}-replay-${Date.now()}`),
+        { allowDuplicate: true }
+      )
+    );
+  }, [stageStatus.activeItem]);
 
   const glassStyle = useMemo<React.CSSProperties>(() => {
     if (stageStatus.phase === 'idle' || !activeCategory) {
@@ -476,26 +685,81 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     return 'Securing Bin';
   }, [stageStatus.phase]);
 
+  // Interpolate full-screen 3D stage -> elevated theater frame directly beneath fixed header
+  const padX = viewport.w >= 768 ? 40 : viewport.w >= 640 ? 24 : 16;
+  const theaterW = Math.max(280, Math.min(1320, viewport.w) - padX * 2);
+  const theaterH = Math.round(Math.min(460, Math.max(300, viewport.h * 0.48)));
+  const theaterTop = 76;
+  const theaterLeft = Math.round((viewport.w - theaterW) / 2);
+
+  const tStage = choreography.theaterProgress;
+  const stageLeft = theaterLeft * tStage;
+  const stageTop = theaterTop * tStage;
+  const stageWidth = viewport.w + (theaterW - viewport.w) * tStage;
+  const stageHeight = viewport.h + (theaterH - viewport.h) * tStage;
+  const stageRadius = 18 * tStage;
+  const workspaceMarginTop = stageFailed ? 0 : Math.round(theaterTop + theaterH + 16 - viewport.h);
+
+  // Interpolate glitching "SORTX" hero title smoothly into the fixed header's top-left logo slot
+  const heroFontPx = Math.min(131.2, Math.max(57.6, viewport.w * 0.11));
+  const startCenterX = viewport.w / 2;
+  const startCenterY = viewport.h / 2 - (viewport.w < 640 ? 52 : 48);
+  const tTitle = choreography.titleMorph;
+  const titleScale = 1 + (18 / heroFontPx - 1) * tTitle;
+  const titleTx = (logoAnchor.cx - startCenterX) * tTitle;
+  const titleTy = (logoAnchor.cy - startCenterY) * tTitle;
+  const titleLetterSpacingEm = 0.14 + (-0.025 - 0.14) * tTitle;
+  const showFlyingTitle = !stageFailed && !choreography.headerLogoSettled;
+  const showDotField = !stageFailed && choreography.welcomeBgOpacity > 0.005;
+
   return (
     <div
+      ref={labRootRef}
       id="stage-top"
+      data-intro-mode={visitMode}
+      data-intro-progress={stageFailed ? '1.000' : introProgress.toFixed(3)}
       className="relative isolate min-h-screen bg-[#08100d] text-[var(--color-lab-ink)] overflow-x-clip"
       data-state={stageStatus.phase}
     >
       <LabAmbientBackground />
 
-      {/* ── Top Bar ── */}
-      <header className="sticky top-0 z-40 bg-[#0e1613]/92 backdrop-blur-md border-b border-[var(--color-lab-border)]">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 h-16 flex items-center justify-between gap-3 lg:gap-6">
+      {/* ── Fixed Top Bar (smoothly fades in as theater settles; SORTX lands top-left) ── */}
+      <header className="fixed top-0 left-0 right-0 z-40 pointer-events-none">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[#0e1613]/92 backdrop-blur-md border-b border-[var(--color-lab-border)]"
+          style={{ opacity: choreography.headerChromeOpacity }}
+        />
+        <div className="relative max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 h-16 flex items-center justify-between gap-3 lg:gap-6">
           <button
+            ref={headerLogoRef}
             type="button"
             onClick={onBackHome}
-            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors"
+            data-testid="header-sortx-logo"
+            style={{
+              opacity: choreography.headerLogoSettled ? 1 : 0,
+              pointerEvents: choreography.headerLogoSettled ? 'auto' : 'none',
+              backgroundColor:
+                choreography.headerChromeOpacity < 0.98
+                  ? `rgba(14, 22, 19, ${(0.72 * (1 - choreography.headerChromeOpacity)).toFixed(3)})`
+                  : 'transparent',
+              borderColor:
+                choreography.headerChromeOpacity < 0.98
+                  ? `rgba(167, 243, 208, ${(0.22 * (1 - choreography.headerChromeOpacity)).toFixed(3)})`
+                  : 'transparent',
+            }}
+            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer hover:text-[#6de0aa] transition-colors rounded-lg border px-2.5 py-1 -ml-2.5"
           >
             SORTX
           </button>
 
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-lab-muted)]">
+          <nav
+            style={{
+              opacity: choreography.headerControlsOpacity,
+              pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
+            }}
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-lab-muted)]"
+          >
             <button
               type="button"
               onClick={() => scrollToLabSection('stage-top')}
@@ -527,7 +791,13 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div
+            style={{
+              opacity: choreography.headerControlsOpacity,
+              pointerEvents: choreography.headerControlsOpacity > 0.25 ? 'auto' : 'none',
+            }}
+            className="flex items-center gap-2.5 sm:gap-3 shrink-0"
+          >
             <ImpactProfileSwitcher
               value={impactProfile}
               onChange={handleImpactProfileChange}
@@ -555,10 +825,41 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
         </div>
       </header>
 
+      {/* ── Flying Emerald Matrix Glitch "SORTX" Title (morphs into top-left header slot) ── */}
+      {showFlyingTitle && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-50 pointer-events-none"
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: `${startCenterX}px`,
+              top: `${startCenterY}px`,
+              transform: `translate(-50%, -50%) translate3d(${titleTx}px, ${titleTy}px, 0) scale(${titleScale})`,
+              transformOrigin: 'center center',
+              willChange: 'transform',
+            }}
+          >
+            <GlitchSortxTitle
+              active={tTitle < 0.22}
+              style={{
+                fontSize: `${heroFontPx}px`,
+                letterSpacing: `${titleLetterSpacingEm}em`,
+                textShadow:
+                  tTitle > 0.72
+                    ? 'none'
+                    : `0 0 ${22 * (1 - tTitle)}px rgba(16, 185, 129, ${(0.48 * (1 - tTitle)).toFixed(3)}), 0 0 ${48 * (1 - tTitle)}px rgba(5, 150, 105, ${(0.3 * (1 - tTitle)).toFixed(3)})`,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       <main className="relative z-10">
-        {/* ── 3D Four-Bin Interactive Sorting Stage ── */}
+        {/* ── 3D Four-Bin Interactive Sorting Stage (Sticky 250vh Welcome -> Full-Screen -> Theater Track) ── */}
         {stageFailed ? (
-          <section className="max-w-[1320px] mx-auto px-6 md:px-10 pt-8">
+          <section className="max-w-[1320px] mx-auto px-6 md:px-10 pt-24">
             <p
               role="status"
               data-testid="stage-fallback"
@@ -568,95 +869,243 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </p>
           </section>
         ) : (
-        <>
-        <section className="relative w-full h-[380px] sm:h-[440px] lg:h-[480px] border-b border-[var(--color-lab-border)] bg-[var(--color-lab-bg)] overflow-hidden">
-          <StageErrorBoundary onError={handleStageError}>
-          <SortingStage
-            pendingQueue={pendingQueue}
-            onConsumeQueueBatch={handleConsumeQueueBatch}
-            onItemSorted={handleItemSorted}
-            onStatusChange={setStageStatus}
-            soundEnabled={soundEnabled}
-            paceMode={paceMode}
-            gardenTheme={gardenTheme}
-            resetSignal={resetSignal}
-            onError={handleStageError}
-          />
-          </StageErrorBoundary>
+          <div
+            ref={introTrackRef}
+            data-testid="sortx-intro-track"
+            className="relative w-full"
+            style={{ height: '250vh' }}
+          >
+            <div className="sticky top-0 h-screen w-full overflow-hidden">
+              {/* Morphing 3D Stage Frame */}
+              <section
+                data-testid="sorting-stage-frame"
+                style={{
+                  position: 'absolute',
+                  left: `${stageLeft}px`,
+                  top: `${stageTop}px`,
+                  width: `${stageWidth}px`,
+                  height: `${stageHeight}px`,
+                  borderRadius: `${stageRadius}px`,
+                  border:
+                    tStage > 0.02
+                      ? `1px solid rgba(52, 199, 136, ${(0.24 * tStage).toFixed(3)})`
+                      : 'none',
+                  boxShadow:
+                    tStage > 0.02
+                      ? `0 24px 60px -18px rgba(0, 0, 0, ${(0.62 * tStage).toFixed(3)}), 0 0 0 1px rgba(110, 231, 183, ${(0.06 * tStage).toFixed(3)})`
+                      : 'none',
+                }}
+                className="bg-[var(--color-lab-bg)] overflow-hidden"
+              >
+                <StageErrorBoundary onError={handleStageError}>
+                  <SortingStage
+                    pendingQueue={pendingQueue}
+                    onConsumeQueueBatch={handleConsumeQueueBatch}
+                    onItemSorted={handleItemSorted}
+                    onStatusChange={setStageStatus}
+                    soundEnabled={soundEnabled}
+                    paceMode={paceMode}
+                    gardenTheme={gardenTheme}
+                    resetSignal={resetSignal}
+                    onError={handleStageError}
+                  />
+                </StageErrorBoundary>
 
-          {/* Idle Garden Tour View Badge (top-left corner while bins are hidden) */}
-          {stageStatus.phase === 'idle' && !stageStatus.binsVisible && stageStatus.idleLabel && (
-            <div
-              data-testid="idle-tour-badge"
-              className="absolute top-3 left-3 sm:top-4 sm:left-6 z-10 pointer-events-none inline-flex items-center gap-1.5 text-[11px] font-medium text-[#e9f4ee] bg-[#0e1613]/72 backdrop-blur-md border border-white/15 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 whitespace-nowrap"
-            >
-              <span>{gardenTheme === 'sakura' ? 'Sakura Grove' : 'Voxel Garden'}</span>
-              <span className="text-white/45">·</span>
-              <span className="text-[#8fe5bc]">{stageStatus.idleLabel}</span>
+                {/* Stage Chrome Overlays fade in once welcome clears */}
+                <div
+                  style={{
+                    opacity: choreography.stageOverlayOpacity,
+                    pointerEvents: choreography.stageOverlayOpacity > 0.35 ? 'auto' : 'none',
+                  }}
+                >
+                  {/* Idle Garden Tour View Badge (clears top-left SORTX logo during full-screen hold) */}
+                  {stageStatus.phase === 'idle' &&
+                    !stageStatus.binsVisible &&
+                    stageStatus.idleLabel && (
+                      <div
+                        data-testid="idle-tour-badge"
+                        style={{
+                          top: `${Math.round(74 * (1 - tStage) + 16 * tStage)}px`,
+                        }}
+                        className="absolute left-3 sm:left-6 z-10 pointer-events-none inline-flex items-center gap-1.5 text-[11px] font-medium text-[#e9f4ee] bg-[#0e1613]/78 backdrop-blur-md border border-white/15 rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 whitespace-nowrap"
+                      >
+                        <span className="hidden sm:inline">
+                          {gardenTheme === 'sakura' ? 'Sakura Grove' : 'Voxel Garden'}
+                        </span>
+                        <span className="hidden sm:inline text-white/45">·</span>
+                        <span className="text-[#8fe5bc]">{stageStatus.idleLabel}</span>
+                      </div>
+                    )}
+
+                  {/* Garden Theme Switcher & Audio Toggle (top-right corner of stage, aligned with badge) */}
+                  <div
+                    style={{
+                      top: `${Math.round(74 * (1 - tStage) + 16 * tStage)}px`,
+                    }}
+                    className="absolute right-3 sm:right-6 z-10 flex items-center gap-2"
+                  >
+                    <button
+                      type="button"
+                      data-testid="theme-toggle-btn"
+                      onClick={() =>
+                        setGardenTheme((t) => (t === 'sakura' ? 'voxel' : 'sakura'))
+                      }
+                      aria-label="Switch 3D garden background theme"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#e6f0eb] bg-[#0e1613]/88 border border-[var(--color-lab-border)] rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 hover:border-[#5cd69d] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Trees className="w-3.5 h-3.5 text-[#7de0b1]" />
+                      <span>
+                        {gardenTheme === 'sakura' ? 'Sakura Grove' : 'Voxel Garden'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSoundEnabled((v) => !v)}
+                      aria-label={
+                        soundEnabled ? 'Mute sound effects' : 'Enable sound effects'
+                      }
+                      className="p-1.5 sm:p-2 bg-[#0e1613]/90 border border-[var(--color-lab-border)] rounded-lg text-[var(--color-lab-muted)] hover:text-white transition-colors cursor-pointer"
+                    >
+                      {soundEnabled ? (
+                        <Volume2 className="w-4 h-4" />
+                      ) : (
+                        <VolumeX className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* 4-Bin Counters & Orbit Hint */}
+                  <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-8 sm:right-8 z-10 flex items-center justify-between gap-3 pointer-events-none">
+                    <div
+                      data-tour="four-bin-counters"
+                      className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#6dbaf0] tabular-nums whitespace-nowrap">
+                        <Recycle className="w-3.5 h-3.5" />
+                        Dry: <span data-testid="dry-bin-count">{counts.dry}</span>
+                      </span>
+                      <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#5cd69d] tabular-nums whitespace-nowrap">
+                        <Leaf className="w-3.5 h-3.5" />
+                        Wet: <span data-testid="wet-bin-count">{counts.wet}</span>
+                      </span>
+                      <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#f28588] tabular-nums whitespace-nowrap">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Sanitary:{' '}
+                        <span data-testid="sanitary-bin-count">{counts.sanitary}</span>
+                      </span>
+                      <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#cfd7df] tabular-nums whitespace-nowrap">
+                        <Shield className="w-3.5 h-3.5" />
+                        Special:{' '}
+                        <span data-testid="special-bin-count">{counts.special}</span>
+                      </span>
+                    </div>
+
+                    <span className="hidden md:inline-block pointer-events-auto text-[11px] text-[var(--color-lab-muted)] bg-[#0e1613]/85 border border-[var(--color-lab-border)] rounded-lg px-3 py-2 whitespace-nowrap">
+                      Drag to orbit 3D view
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* ── DotField Welcome Overlay (fades away cleanly during Stage 1 scroll) ── */}
+              {showDotField && (
+                <section
+                  data-testid="sortx-welcome-overlay"
+                  aria-label="Welcome to SortX AI"
+                  style={{
+                    opacity: choreography.welcomeBgOpacity,
+                    pointerEvents: choreography.welcomeInteractive ? 'auto' : 'none',
+                  }}
+                  className="absolute inset-0 z-20 bg-[#040d0a]"
+                >
+                  <DotField
+                    pattern="hex"
+                    dotRadius={1.55}
+                    dotSpacing={20}
+                    gradientFrom="#0b5d3f"
+                    gradientTo="#6ee7b7"
+                    glowColor="#a7f3d0"
+                    baseOpacity={0.34}
+                    glowIntensity={0.48}
+                    waveAmplitude={2.2}
+                    sparkle
+                    cursorRadius={180}
+                    bulgeStrength={36}
+                    interactive={choreography.welcomeInteractive}
+                    className="w-full h-full"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 sortx-welcome-scanlines opacity-80"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 68% 58% at 50% 48%, rgba(4, 13, 10, 0.25) 0%, rgba(4, 13, 10, 0.72) 100%)',
+                    }}
+                  />
+
+                  {/* Caption + Emerald Pearl "Sort Now" button centered directly below the flying SORTX title */}
+                  <div
+                    className="absolute inset-0 flex flex-col items-center justify-center px-6 pointer-events-none"
+                    style={{
+                      paddingTop: `${Math.round(heroFontPx * 1.12)}px`,
+                      opacity: choreography.welcomeControlsOpacity,
+                      transform: `translate3d(0, ${choreography.welcomeControlsShiftY}px, 0)`,
+                    }}
+                  >
+                    <SortxWelcomeCaption
+                      onTypingAndCursorDone={handleCaptionAndCursorDone}
+                      className="mb-7"
+                    />
+                    <button
+                      type="button"
+                      data-testid="welcome-sort-now-btn"
+                      onClick={handleManualSortNow}
+                      className="sortx-pearl-btn pointer-events-auto"
+                    >
+                      <div className="sortx-pearl-wrap !px-7 !py-3 !text-sm">
+                        <p>
+                          <span
+                            className="sortx-pearl-spark sortx-pearl-spark-idle"
+                            aria-hidden="true"
+                          >
+                            ✧
+                          </span>
+                          <span
+                            className="sortx-pearl-spark sortx-pearl-spark-hover"
+                            aria-hidden="true"
+                          >
+                            ✦
+                          </span>
+                          Sort Now
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                </section>
+              )}
             </div>
-          )}
-
-          {/* Garden Theme Switcher & Audio Toggle (top-right corner of stage) */}
-          <div className="absolute top-3 right-3 sm:top-4 sm:right-6 z-10 flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="theme-toggle-btn"
-              onClick={() =>
-                setGardenTheme((t) => (t === 'sakura' ? 'voxel' : 'sakura'))
-              }
-              aria-label="Switch 3D garden background theme"
-              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#e6f0eb] bg-[#0e1613]/88 border border-[var(--color-lab-border)] rounded-lg px-2.5 sm:px-3 py-1.5 sm:py-2 hover:border-[#5cd69d] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Trees className="w-3.5 h-3.5 text-[#7de0b1]" />
-              <span>{gardenTheme === 'sakura' ? 'Sakura Grove' : 'Voxel Garden'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSoundEnabled((v) => !v)}
-              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              className="p-1.5 sm:p-2 bg-[#0e1613]/90 border border-[var(--color-lab-border)] rounded-lg text-[var(--color-lab-muted)] hover:text-white transition-colors cursor-pointer"
-            >
-              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
           </div>
+        )}
 
-          {/* 4-Bin Counters & Orbit Hint */}
-          <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-8 sm:right-8 z-10 flex items-center justify-between gap-3 pointer-events-none">
-            <div
-              data-tour="four-bin-counters"
-              className="pointer-events-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-x-3 gap-y-1 bg-[#0e1613]/92 border border-[var(--color-lab-border)] rounded-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs w-full sm:w-auto"
-            >
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#6dbaf0] tabular-nums whitespace-nowrap">
-                <Recycle className="w-3.5 h-3.5" />
-                Dry: <span data-testid="dry-bin-count">{counts.dry}</span>
-              </span>
-              <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#5cd69d] tabular-nums whitespace-nowrap">
-                <Leaf className="w-3.5 h-3.5" />
-                Wet: <span data-testid="wet-bin-count">{counts.wet}</span>
-              </span>
-              <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#f28588] tabular-nums whitespace-nowrap">
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Sanitary: <span data-testid="sanitary-bin-count">{counts.sanitary}</span>
-              </span>
-              <span className="hidden sm:inline text-[var(--color-lab-border)]">|</span>
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#cfd7df] tabular-nums whitespace-nowrap">
-                <Shield className="w-3.5 h-3.5" />
-                Special: <span data-testid="special-bin-count">{counts.special}</span>
-              </span>
-            </div>
-
-            <span className="hidden md:inline-block pointer-events-auto text-[11px] text-[var(--color-lab-muted)] bg-[#0e1613]/85 border border-[var(--color-lab-border)] rounded-lg px-3 py-2 whitespace-nowrap">
-              Drag to orbit 3D view
-            </span>
-          </div>
-        </section>
-
-        {/* ── Active Item Glassy Gradient Bar & Speed Control (below 3D stage) ── */}
+        {/* ── Rising Workspace: Active Item Glass Bar + Search Bar / 3-Tab Hub + Catalog + Impact ── */}
+        <div
+          id="sortx-workspace"
+          className="relative z-20"
+          style={{
+            marginTop: `${workspaceMarginTop}px`,
+          }}
+        >
+        {!stageFailed && (
         <section
           aria-live="polite"
-          className="relative max-w-[1320px] mx-auto px-6 md:px-10 pt-3.5"
+          className="relative max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 pt-2"
         >
           <div
             data-testid="active-item-glass-bar"
@@ -704,15 +1153,15 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
                   {statusHeadline}
                 </p>
 
-                {activeWarning && stageStatus.phase !== 'idle' && warningKey && (
+                {hasActiveSpecialHandling && stageStatus.phase !== 'idle' && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       data-testid="reopen-warning-btn"
-                      onClick={() => setDismissedWarningKey(null)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#f2a65a]/18 border border-[#f2a65a]/45 text-[11px] font-semibold text-[#ffd199] hover:bg-[#f2a65a]/28 transition-colors cursor-pointer"
+                      onClick={handleReplayActiveWarningToast}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-400/18 border border-amber-400/45 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/28 transition-colors cursor-pointer"
                     >
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#f2a65a]" />
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300" />
                       <span>View disposal warning</span>
                     </button>
                   </div>
@@ -768,13 +1217,12 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </div>
           </div>
         </section>
-        </>
         )}
 
         {/* ── 3-Tab Input Hub: Search | Photo Scan | Batch List ── */}
         <section
           id="input-hub"
-          className="scroll-mt-20 max-w-[1320px] mx-auto px-6 md:px-10 pt-8 pb-4"
+          className="scroll-mt-20 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 pt-6 pb-4"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div
@@ -1040,10 +1488,11 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
           profileMode={impactProfile}
           onProfileModeChange={handleImpactProfileChange}
         />
+        </div>
       </main>
 
       <footer className="relative z-10 border-t border-[var(--color-lab-border)] bg-[#0b120f]/92 backdrop-blur-sm">
-        <div className="max-w-[1320px] mx-auto px-6 md:px-10 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
+        <div className="max-w-[1320px] mx-auto px-6 md:px-10 pr-20 sm:pr-28 md:pr-32 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[var(--color-lab-muted)]">
           <p>
             <strong className="font-display text-white">SORTX</strong> · Waste sorting guide for Chennai by Data Dynamos
           </p>
@@ -1057,89 +1506,16 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
         </div>
       </footer>
 
-      {showWarningPopup && stageStatus.activeItem && activeWarning && warningKey && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
-          onClick={() => setDismissedWarningKey(warningKey)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="warning-popup-title"
-            data-testid="warning-popup"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#f2a65a]/55 bg-[#1b1712]/92 backdrop-blur-xl p-6 shadow-[0_24px_64px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,214,160,0.18)] text-[#f5efe6]"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#f2a65a]/20 border border-[#f2a65a]/45 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-5 h-5 text-[#f6b868]" />
-                </div>
-                <div>
-                  <h2
-                    id="warning-popup-title"
-                    className="font-display text-base font-bold text-[#ffd199] leading-tight"
-                  >
-                    Disposal Warning
-                  </h2>
-                  <p className="text-xs text-[#d6c7b4] mt-0.5">
-                    {stageStatus.activeItem.name}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Close disposal warning"
-                onClick={() => setDismissedWarningKey(warningKey)}
-                className="p-1.5 rounded-lg text-[#c7b8a5] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <SpecialWasteToast
+        toast={warningQueueState.active}
+        queuedCount={warningQueueState.queue.length}
+        onDismissComplete={handleToastDismissComplete}
+      />
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border"
-                style={{
-                  backgroundColor: BIN_META[stageStatus.activeItem.category].bgCss,
-                  borderColor: BIN_META[stageStatus.activeItem.category].borderCss,
-                  color: BIN_META[stageStatus.activeItem.category].textCss,
-                }}
-              >
-                {renderBinIcon(stageStatus.activeItem.category, 'w-3 h-3')}
-                <span>
-                  {BIN_META[stageStatus.activeItem.category].label} ·{' '}
-                  {BIN_META[stageStatus.activeItem.category].colourName}
-                </span>
-              </span>
-              <span className="text-[11px] font-medium text-[#f6be78] tabular-nums">
-                Slowed automatically ({stageStatus.speedMultiplier.toFixed(2)}×)
-              </span>
-            </div>
-
-            <p className="mt-3.5 text-sm font-semibold text-white leading-relaxed">
-              {activeWarning}
-            </p>
-
-            {activeTip && (
-              <div className="mt-3 rounded-lg bg-white/6 border border-white/10 px-3.5 py-2.5 text-xs text-[#e5dccf] leading-relaxed">
-                <strong className="text-[#ffd199]">Recovery tip:</strong> {activeTip}
-              </div>
-            )}
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                data-testid="warning-popup-dismiss"
-                onClick={() => setDismissedWarningKey(warningKey)}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#f2a65a] text-[#1a130b] hover:bg-[#ffbe78] transition-colors cursor-pointer"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BackToTopButton
+        containerRef={labRootRef}
+        suppressed={reviewerOpen || tourState.open || !effectiveInWorkspace}
+      />
 
       <ReviewerPanel open={reviewerOpen} onClose={() => setReviewerOpen(false)} />
       <AiSorterGuidedTour
