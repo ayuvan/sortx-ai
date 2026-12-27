@@ -1,3 +1,5 @@
+import { calculateItemImpact } from './impactFactors';
+
 export type WasteCategory = 'dry' | 'wet' | 'sanitary' | 'special';
 
 export type MaterialStream =
@@ -154,11 +156,11 @@ export interface WasteItem {
   preparationTip: string;
   landfillTime: string;
   recoveryOutcome: string;
-  co2SavedKg: number;
-  energySavedKwh: number;
-  waterSavedLiters: number;
-  compostYieldGrams: number;
-  methanePreventedGrams: number;
+  co2SavedKg: number | null;
+  energySavedKwh: number | null;
+  waterSavedLiters: number | null;
+  compostYieldGrams: number | null;
+  methanePreventedGrams: number | null;
   isCustom?: boolean;
   reasoning?: string;
   warning?: string | null;
@@ -167,7 +169,34 @@ export interface WasteItem {
   verified?: boolean;
 }
 
-export const WASTE_CATALOG: WasteItem[] = [
+type RawCatalogItem = Omit<
+  WasteItem,
+  | 'co2SavedKg'
+  | 'energySavedKwh'
+  | 'waterSavedLiters'
+  | 'compostYieldGrams'
+  | 'methanePreventedGrams'
+> & {
+  co2SavedKg?: number | null;
+  energySavedKwh?: number | null;
+  waterSavedLiters?: number | null;
+  compostYieldGrams?: number | null;
+  methanePreventedGrams?: number | null;
+};
+
+function withDocumentedImpacts(raw: RawCatalogItem): WasteItem {
+  const computed = calculateItemImpact(raw);
+  return {
+    ...raw,
+    co2SavedKg: computed.co2AvoidedKg,
+    energySavedKwh: computed.energySavedKwh,
+    waterSavedLiters: computed.waterSavedLiters,
+    compostYieldGrams: computed.compostYieldGrams,
+    methanePreventedGrams: computed.methanePreventedGrams,
+  };
+}
+
+const RAW_WASTE_CATALOG: RawCatalogItem[] = [
   // ── 10 DRY WASTE ITEMS (Recyclables) ──────────────────────────────────────
   {
     id: 'pet-bottle',
@@ -533,11 +562,13 @@ export const WASTE_CATALOG: WasteItem[] = [
   },
 ];
 
+export const WASTE_CATALOG: WasteItem[] = RAW_WASTE_CATALOG.map(withDocumentedImpacts);
+
 /**
  * Additional Sanitary (Red) and Special (Black) items matching CLAUDE.md bins & test cases.
  * Displayed alongside WASTE_CATALOG in the interactive lab without changing the 20-item core catalog contract.
  */
-export const SANITARY_AND_SPECIAL_CATALOG: WasteItem[] = [
+const RAW_SANITARY_AND_SPECIAL_CATALOG: RawCatalogItem[] = [
   {
     id: 'used-sanitary-pad',
     name: 'Used Sanitary Pad',
@@ -656,6 +687,9 @@ export const SANITARY_AND_SPECIAL_CATALOG: WasteItem[] = [
     verified: false,
   },
 ];
+
+export const SANITARY_AND_SPECIAL_CATALOG: WasteItem[] =
+  RAW_SANITARY_AND_SPECIAL_CATALOG.map(withDocumentedImpacts);
 
 export const ALL_CATALOG_ITEMS: WasteItem[] = [
   ...WASTE_CATALOG,

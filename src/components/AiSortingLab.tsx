@@ -14,6 +14,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { calculateItemImpact } from '../data/impactFactors';
 import {
   ALL_CATALOG_ITEMS,
   BIN_META,
@@ -81,11 +82,20 @@ function buildWasteItemFromGuide(found: FoundResponse): WasteItem {
   }
 
   const weightGrams = bin === 'wet' ? 110 : bin === 'special' ? 85 : bin === 'sanitary' ? 60 : 90;
+  const stream = defaultStreamMap[bin];
+  const impact = calculateItemImpact({
+    id: found.item.id,
+    name: found.item.name,
+    category: bin,
+    stream,
+    weightGrams,
+  });
+
   return {
     id: `guide-${found.item.id}-${Date.now().toString(36).slice(-4)}`,
     name: found.item.name,
     category: bin,
-    stream: defaultStreamMap[bin],
+    stream,
     weightGrams,
     meshKind: 'custom-parcel',
     primaryColor: meta.accentCss,
@@ -93,11 +103,11 @@ function buildWasteItemFromGuide(found: FoundResponse): WasteItem {
     preparationTip: found.result.prepare,
     landfillTime: bin === 'wet' ? '2–6 months (methane)' : 'Varies by material',
     recoveryOutcome: found.result.reason,
-    co2SavedKg: bin === 'special' ? 0.16 : bin === 'dry' ? 0.14 : bin === 'wet' ? 0.09 : 0.05,
-    energySavedKwh: bin === 'special' ? 0.25 : bin === 'dry' ? 0.24 : 0.06,
-    waterSavedLiters: bin === 'special' ? 2.4 : bin === 'dry' ? 1.5 : 0.6,
-    compostYieldGrams: bin === 'wet' ? 46 : 0,
-    methanePreventedGrams: bin === 'wet' ? 8.2 : 0,
+    co2SavedKg: impact.co2AvoidedKg,
+    energySavedKwh: impact.energySavedKwh,
+    waterSavedLiters: impact.waterSavedLiters,
+    compostYieldGrams: impact.compostYieldGrams,
+    methanePreventedGrams: impact.methanePreventedGrams,
     reasoning: found.result.reason,
     warning: found.result.warning,
     sourceName: found.result.source_name ?? undefined,

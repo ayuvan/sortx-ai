@@ -1,3 +1,4 @@
+import { calculateItemImpact } from '../data/impactFactors';
 import {
   ALL_CATALOG_ITEMS,
   BIN_META,
@@ -146,6 +147,13 @@ function buildExplicitCustomItem(entry: ParsedWasteEntry, index: number): WasteI
       : defaultStreamMap[category];
   const meta = BIN_META[category];
 
+  const impact = calculateItemImpact({
+    name: entry.rawName,
+    category,
+    stream,
+    weightGrams,
+  });
+
   return {
     id: `upload-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
     name: entry.rawName.slice(0, 60),
@@ -172,12 +180,11 @@ function buildExplicitCustomItem(entry: ParsedWasteEntry, index: number): WasteI
           : category === 'sanitary'
             ? 'Safely contained for authorized sanitary disposal.'
             : 'Isolated for hazardous / e-waste recovery.',
-    co2SavedKg: Number(Math.max(0.02, (weightGrams / 1000) * 0.85).toFixed(3)),
-    energySavedKwh: Number(Math.max(0.02, (weightGrams / 1000) * 1.1).toFixed(2)),
-    waterSavedLiters: Number(Math.max(0.2, (weightGrams / 1000) * 7.5).toFixed(1)),
-    compostYieldGrams: category === 'wet' ? Math.round(weightGrams * 0.42) : 0,
-    methanePreventedGrams:
-      category === 'wet' ? Number(((weightGrams / 1000) * 72).toFixed(1)) : 0,
+    co2SavedKg: impact.co2AvoidedKg,
+    energySavedKwh: impact.energySavedKwh,
+    waterSavedLiters: impact.waterSavedLiters,
+    compostYieldGrams: impact.compostYieldGrams,
+    methanePreventedGrams: impact.methanePreventedGrams,
     isCustom: true,
   };
 }
@@ -218,13 +225,26 @@ function resolveEntries(
 
     const match = findCatalogMatch(entry.rawName);
     if (match) {
+      const resolvedWeight =
+        entry.weightGrams && entry.weightGrams > 0
+          ? Math.round(entry.weightGrams)
+          : match.weightGrams;
+      const scaledImpact = calculateItemImpact({
+        id: match.id,
+        name: match.name,
+        category: match.category,
+        stream: match.stream,
+        weightGrams: resolvedWeight,
+      });
       const uniqueCopy: WasteItem = {
         ...match,
         id: `${match.id}-file-${idx}-${Date.now().toString(36).slice(-4)}`,
-        weightGrams:
-          entry.weightGrams && entry.weightGrams > 0
-            ? Math.round(entry.weightGrams)
-            : match.weightGrams,
+        weightGrams: resolvedWeight,
+        co2SavedKg: scaledImpact.co2AvoidedKg,
+        energySavedKwh: scaledImpact.energySavedKwh,
+        waterSavedLiters: scaledImpact.waterSavedLiters,
+        compostYieldGrams: scaledImpact.compostYieldGrams,
+        methanePreventedGrams: scaledImpact.methanePreventedGrams,
       };
       matchedItems.push(uniqueCopy);
     } else {

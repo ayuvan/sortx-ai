@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WASTE_CATALOG } from '../data/wasteCatalog';
+import { ALL_CATALOG_ITEMS, SANITARY_AND_SPECIAL_CATALOG, WASTE_CATALOG, findWasteItemById } from '../data/wasteCatalog';
+import {
+  calculateItemImpact,
+  MATERIAL_IMPACT_FACTORS,
+  resolveMaterialProfile,
+} from '../data/impactFactors';
 import {
   calculateImpactSummary,
   calculateQuizScore,
@@ -17,27 +22,111 @@ import {
 } from './trajectoryMath';
 import { inferMeshKindFromItem } from '../three/wasteMeshes';
 
-test('calculateImpactSummary handles empty list cleanly', () => {
+test('calculateImpactSummary handles empty list cleanly with unavailable metrics', () => {
   const summary = calculateImpactSummary([]);
   assert.equal(summary.totalItems, 0);
   assert.equal(summary.drySharePercent, 0);
   assert.equal(summary.wetSharePercent, 0);
-  assert.equal(summary.totalCo2SavedKg, 0);
+  assert.equal(summary.co2AvoidedKg.value, null);
+  assert.equal(summary.energySavedKwh.value, null);
+  assert.equal(summary.waterSavedLiters.value, null);
+  assert.equal(summary.compostYieldGrams.value, null);
+  assert.equal(summary.methanePreventedGrams.value, null);
+  assert.equal(summary.kmDrivingAvoided, null);
+  assert.equal(summary.smartphoneChargesEquivalent, null);
   assert.deepEqual(summary.streams, []);
 });
 
-test('calculateImpactSummary aggregates all 20 items accurately', () => {
-  const summary = calculateImpactSummary(WASTE_CATALOG);
-  assert.equal(summary.totalItems, 20);
+test('calculateItemImpact applies material-specific documented factors and scales linearly by mass', () => {
+  const aluminum = findWasteItemById('aluminum-can')!;
+  const alImpact = calculateItemImpact(aluminum);
+  assert.equal(alImpact.profile.id, 'aluminum');
+  // 0.015 kg * (9.15 * 1000 / 907.18474) ≈ 0.1513 kg CO2e
+  assert.ok(alImpact.co2AvoidedKg !== null && Math.abs(alImpact.co2AvoidedKg - 0.1513) < 0.002);
+  // 0.015 kg * (152.8 * 293.07107 / 907.18474) ≈ 0.740 kWh primary energy
+  assert.ok(alImpact.energySavedKwh !== null && Math.abs(alImpact.energySavedKwh - 0.74) < 0.01);
+  // Aluminum direct process water factor is marked unavailable (null)
+  assert.equal(alImpact.waterSavedLiters, null);
+  assert.equal(alImpact.compostYieldGrams, null);
+  assert.equal(alImpact.methanePreventedGrams, 0);
+
+  // Doubling weight scales impact linearly (never a flat constant per item)
+  const doubleAluminum = calculateItemImpact({ ...aluminum, weightGrams: aluminum.weightGrams * 2 });
+  assert.ok(
+    doubleAluminum.co2AvoidedKg !== null &&
+      alImpact.co2AvoidedKg !== null &&
+      Math.abs(doubleAluminum.co2AvoidedKg - alImpact.co2AvoidedKg * 2) < 0.001
+  );
+
+  const banana = findWasteItemById('banana-peel')!;
+  const bananaImpact = calculateItemImpact(banana);
+  assert.equal(bananaImpact.profile.id, 'food_organics');
+  // 0.120 kg * (0.65 * 1000 / 907.18474) ≈ 0.0860 kg CO2e (no double counting of CH4 on top)
+  assert.ok(bananaImpact.co2AvoidedKg !== null && Math.abs(bananaImpact.co2AvoidedKg - 0.086) < 0.002);
+  // Aerobic composting has no net energy or direct water savings
+  assert.equal(bananaImpact.energySavedKwh, null);
+  assert.equal(bananaImpact.waterSavedLiters, null);
+  // 120g * 0.35 = 42g finished compost
+  assert.equal(bananaImpact.compostYieldGrams, 42);
+  // 0.120 kg * 40 g CH4/kg = 4.8 g CH4 (separate physical metric)
+  assert.equal(bananaImpact.methanePreventedGrams, 4.8);
+});
+
+test('items lacking reliable standardized factors return null instead of fabricated savings', () => {
+  const bubbleWrap = calculateItemImpact(findWasteItemById('bubble-wrap')!);
+  assert.equal(bubbleWrap.profile.id, 'ldpe_film');
+  assert.equal(bubbleWrap.co2AvoidedKg, null);
+  assert.equal(bubbleWrap.energySavedKwh, null);
+  assert.equal(bubbleWrap.waterSavedLiters, null);
+
+  const eggshells = calculateItemImpact(findWasteItemById('eggshells')!);
+  assert.equal(eggshells.profile.id, 'eggshells_mineral');
+  assert.equal(eggshells.co2AvoidedKg, null);
+  assert.equal(eggshells.methanePreventedGrams, 0);
+
+  // Unknown custom dry item does NOT receive a universal fallback factor
+  const unknownDry = resolveMaterialProfile({ name: 'Mystery composite widget', category: 'dry' });
+  assert.equal(unknownDry.id, 'unmatched_dry');
+  assert.equal(unknownDry.co2AvoidedKgPerKg, null);
+
+  // Sanitary and special-only batch marks all recovery metrics as unavailable
+  const sanitarySpecialSummary = calculateImpactSummary(SANITARY_AND_SPECIAL_CATALOG);
+  assert.equal(sanitarySpecialSummary.totalItems, 6);
+  assert.equal(sanitarySpecialSummary.co2AvoidedKg.value, null);
+  assert.equal(sanitarySpecialSummary.energySavedKwh.value, null);
+  assert.equal(sanitarySpecialSummary.waterSavedLiters.value, null);
+  assert.equal(sanitarySpecialSummary.compostYieldGrams.value, null);
+  assert.equal(sanitarySpecialSummary.methanePreventedGrams.value, null);
+});
+
+test('calculateImpactSummary aggregates full catalog accurately without double counting CO2e and methane', () => {
+  const summary = calculateImpactSummary(ALL_CATALOG_ITEMS);
+  assert.equal(summary.totalItems, 26);
   assert.equal(summary.dryCount, 10);
   assert.equal(summary.wetCount, 10);
-  assert.equal(summary.drySharePercent, 50);
-  assert.equal(summary.wetSharePercent, 50);
-  assert.ok(summary.totalWeightGrams > 1500);
-  assert.ok(summary.totalCo2SavedKg > 2.0);
-  assert.ok(summary.totalCompostYieldGrams > 400);
-  assert.ok(summary.totalMethanePreventedGrams > 80);
-  assert.equal(summary.streams.length, 6);
+  assert.equal(summary.sanitaryCount, 2);
+  assert.equal(summary.specialCount, 4);
+
+  // Verify CO2e total equals the exact sum of individual EPA WARM CO2e factors (not CO2e + CH4*GWP)
+  const expectedCo2 = Number(
+    summary.itemImpacts
+      .reduce((acc, entry) => acc + (entry.impact.co2AvoidedKg ?? 0), 0)
+      .toFixed(3)
+  );
+  assert.equal(summary.co2AvoidedKg.value, expectedCo2);
+  assert.ok(summary.co2AvoidedKg.modeledCount > 0 && summary.co2AvoidedKg.modeledCount < 26);
+  assert.ok(summary.energySavedKwh.value !== null && summary.energySavedKwh.value > 0);
+  assert.ok(summary.waterSavedLiters.value !== null && summary.waterSavedLiters.value > 0);
+  assert.ok(summary.compostYieldGrams.value !== null && summary.compostYieldGrams.value > 300);
+  assert.ok(summary.methanePreventedGrams.value !== null && summary.methanePreventedGrams.value > 50);
+
+  // Sanity check 20-item core catalog too
+  const core = calculateImpactSummary(WASTE_CATALOG);
+  assert.equal(core.totalItems, 20);
+  assert.equal(core.drySharePercent, 50);
+  assert.equal(core.wetSharePercent, 50);
+  assert.equal(core.streams.length, 6);
+  assert.ok(Object.keys(MATERIAL_IMPACT_FACTORS).length >= 15);
 });
 
 test('calculateQuizScore computes accuracy correctly', () => {

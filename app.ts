@@ -11,7 +11,8 @@ import {
   resolveItemResult,
   searchGuideItems,
 } from './src/utils/wasteSearch.ts';
-import type { WasteCategory } from './src/data/wasteCatalog.ts';
+import type { MaterialStream, WasteCategory } from './src/data/wasteCatalog.ts';
+import { calculateItemImpact } from './src/data/impactFactors.ts';
 
 // A small, fast model. The larger one often took over 30 seconds when it was busy.
 const AI_MODEL = 'gemini-3.5-flash-lite';
@@ -195,11 +196,21 @@ export function normalizeAiItem(parsed: Record<string, unknown>, fallbackName: s
           ? 'Special & Hazardous'
           : 'Plastic';
 
+  const itemName = String(parsed.itemName || fallbackName).slice(0, 60);
+  const stream = (parsed.stream || defaultStream) as MaterialStream;
+  const impact = calculateItemImpact({
+    id,
+    name: itemName,
+    category,
+    stream,
+    weightGrams,
+  });
+
   return {
     id,
-    name: String(parsed.itemName || fallbackName).slice(0, 60),
+    name: itemName,
     category,
-    stream: parsed.stream || defaultStream,
+    stream,
     weightGrams,
     meshKind: 'custom-parcel',
     primaryColor: colors.primaryColor,
@@ -207,17 +218,11 @@ export function normalizeAiItem(parsed: Record<string, unknown>, fallbackName: s
     preparationTip: String(parsed.preparationTip || 'Ensure item is placed in the correct segregated stream.'),
     landfillTime: String(parsed.landfillTime || 'Varies by material'),
     recoveryOutcome: String(parsed.recoveryOutcome || 'Processed via designated recovery stream.'),
-    co2SavedKg: Math.max(0.01, Math.min(5, Number((Number(parsed.co2SavedKg) || 0.08).toFixed(3)))),
-    energySavedKwh: Math.max(0.01, Math.min(5, Number((Number(parsed.energySavedKwh) || 0.1).toFixed(2)))),
-    waterSavedLiters: Math.max(0.1, Math.min(40, Number((Number(parsed.waterSavedLiters) || 0.8).toFixed(1)))),
-    compostYieldGrams:
-      category === 'wet'
-        ? Math.max(1, Math.min(weightGrams, Math.round(Number(parsed.compostYieldGrams) || weightGrams * 0.42)))
-        : 0,
-    methanePreventedGrams: Math.max(
-      0,
-      Math.min(100, Number((Number(parsed.methanePreventedGrams) || 3.5).toFixed(1)))
-    ),
+    co2SavedKg: impact.co2AvoidedKg,
+    energySavedKwh: impact.energySavedKwh,
+    waterSavedLiters: impact.waterSavedLiters,
+    compostYieldGrams: impact.compostYieldGrams,
+    methanePreventedGrams: impact.methanePreventedGrams,
     isCustom: true,
     reasoning: String(parsed.reasoning || ''),
   };
