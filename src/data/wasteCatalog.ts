@@ -1,4 +1,4 @@
-import { calculateItemImpact } from './impactFactors';
+import { calculateItemImpact } from './impactFactors.ts';
 
 export type WasteCategory = 'dry' | 'wet' | 'sanitary' | 'special';
 

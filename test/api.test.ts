@@ -1,13 +1,14 @@
 // Calls the real API routes and checks that replies have exactly the agreed fields.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { buildPhotoReply, createApp, getPhotoType, handleError, normalizeAiItem, withTimeLimit } from '../app.ts';
 import { INITIAL_GUIDE_ITEMS } from '../src/data/guideItems.ts';
 import { isUnidentified } from '../src/utils/wasteSearch.ts';
-import { withItemCache } from '../db.ts';
+import { connectDatabase, withItemCache } from '../db.ts';
 import { createMemoryDatabase } from './memoryDatabase.ts';
 
 const db = createMemoryDatabase(INITIAL_GUIDE_ITEMS);
@@ -392,4 +393,29 @@ test('items are read once, then again after an approval or a failed read', async
   assert.equal(await cached.approveReport(report.id, umbrella), 'ok');
   assert.ok((await cached.getItems()).some((item) => item.id === 'umbrella'));
   assert.equal(reads, 3);
+});
+
+test('missing keys stop the server unless sample data is asked for', async () => {
+  const names = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'USE_SAMPLE_DATA'];
+  const before = names.map((name) => process.env[name]);
+  try {
+    names.forEach((name) => delete process.env[name]);
+    assert.throws(() => connectDatabase(), /SUPABASE_URL or SUPABASE_SERVICE_KEY is missing/);
+    process.env.USE_SAMPLE_DATA = '1';
+    assert.equal((await connectDatabase().getItems()).length, INITIAL_GUIDE_ITEMS.length);
+  } finally {
+    names.forEach((name, i) => {
+      if (before[i] === undefined) delete process.env[name];
+      else process.env[name] = before[i];
+    });
+  }
+});
+
+// npm start runs plain Node, which needs ".ts" in every import. The test runner does not,
+// so without this check a missing ".ts" passes all tests and then stops the live site.
+test('plain Node can load the server code', () => {
+  execFileSync(process.execPath, ['--input-type=module', '-e', "await import('./app.ts'); await import('./db.ts');"], {
+    env: { ...process.env, NODE_OPTIONS: '' },
+    stdio: 'pipe',
+  });
 });

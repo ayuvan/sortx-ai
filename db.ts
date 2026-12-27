@@ -67,10 +67,7 @@ export function withItemCache(db: Database, keepForMs = ITEMS_KEPT_FOR_MS): Data
   };
 }
 
-/**
- * In-memory fallback used only when SUPABASE_URL or SUPABASE_SERVICE_KEY is not yet
- * set in the environment (for example, in preview before Secrets are configured).
- */
+/** Temporary data that is lost on every restart. Used only when USE_SAMPLE_DATA is 1. */
 export function createInMemoryDatabase(startItems: GuideItem[] = INITIAL_GUIDE_ITEMS): Database {
   const items = structuredClone(startItems);
   const reports: WasteReport[] = [];
@@ -138,15 +135,13 @@ export function createInMemoryDatabase(startItems: GuideItem[] = INITIAL_GUIDE_I
 }
 
 export function connectDatabase(): Database {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_KEY?.trim();
-  if (url && key) {
-    return connectToSupabase();
+  // Someone must ask for sample data on purpose. If we used it whenever a key was missing,
+  // the live site would look fine while losing every report.
+  if (process.env.USE_SAMPLE_DATA === '1') {
+    console.warn('USE_SAMPLE_DATA is 1: using sample data. Reports are lost when the server stops.');
+    return createInMemoryDatabase();
   }
-  console.warn(
-    'SUPABASE_URL or SUPABASE_SERVICE_KEY is not set; using in-memory guide data until configured in environment secrets.'
-  );
-  return createInMemoryDatabase(INITIAL_GUIDE_ITEMS);
+  return connectToSupabase();
 }
 
 export function connectToSupabase(): Database {

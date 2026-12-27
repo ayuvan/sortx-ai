@@ -298,7 +298,8 @@ export function createApp(db: Database) {
   app.use(express.json({ limit: '100kb' }));
 
   const reportLimiter = createRateLimiter(20);
-  const aiLimiter = createRateLimiter(20);
+  // One batch of 8 photos can use 16 requests: one to name each photo and one to estimate its bin.
+  const aiLimiter = createRateLimiter(40);
   const wrongKeyLimiter = createRateLimiter(10);
 
   // Checks the reviewer key. If it is not accepted, this sends the error and returns false.
