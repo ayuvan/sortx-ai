@@ -511,6 +511,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
 
       {/* Drag-and-Drop Zone */}
       <div
+        id="multi-image-dropzone"
         role="region"
         aria-label="Waste image upload dropzone"
         data-testid="multi-image-dropzone"
@@ -558,6 +559,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <button
+              id="camera-capture-btn"
               type="button"
               disabled={!canAddMore}
               onClick={() => setCameraOpen(true)}
@@ -569,6 +571,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
               <span>Open Camera</span>
             </button>
             <button
+              id="multi-image-browse-btn"
               type="button"
               disabled={!canAddMore}
               onClick={() => fileInputRef.current?.click()}

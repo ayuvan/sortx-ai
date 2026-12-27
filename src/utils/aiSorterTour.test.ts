@@ -8,6 +8,7 @@ import {
   computeTooltipPosition,
   createInitialTourState,
   expandRect,
+  getRequiredInputTabForTourStep,
   hasCompletedOrSkippedAiSorterTour,
   isTrySortxAiRoute,
   readAiSorterTourStatus,
@@ -173,3 +174,62 @@ test('computeScrollTargetY keeps target inside comfortable viewport band and cla
   // Near bottom clamps to maxScroll
   assert.equal(computeScrollTargetY(3100, 60, 900, 3200, 'bottom'), 2300);
 });
+
+test('all 11 guided tour steps have unique IDs, unique selectors, accurate tabs, and updated copy', () => {
+  assert.equal(AI_SORTER_TOUR_STEPS.length, 11);
+
+  const expectedIds = [
+    'waste-search',
+    'check-bin',
+    'image-upload',
+    'camera-capture',
+    'multi-image-selection',
+    'four-bin-classification',
+    'catalog-filters',
+    'import-waste-list',
+    'review-reports',
+    'reset-lab',
+    'impact-profile-modes',
+  ];
+  assert.deepEqual(
+    AI_SORTER_TOUR_STEPS.map((s) => s.id),
+    expectedIds
+  );
+
+  const selectors = new Set(AI_SORTER_TOUR_STEPS.map((s) => s.targetSelector));
+  assert.equal(selectors.size, 11, 'every tour step should target a unique selector');
+
+  assert.equal(getRequiredInputTabForTourStep('waste-search'), 'search');
+  assert.equal(getRequiredInputTabForTourStep('check-bin'), 'search');
+  assert.equal(getRequiredInputTabForTourStep('image-upload'), 'photo');
+  assert.equal(getRequiredInputTabForTourStep('camera-capture'), 'photo');
+  assert.equal(getRequiredInputTabForTourStep('multi-image-selection'), 'photo');
+  assert.equal(getRequiredInputTabForTourStep('import-waste-list'), 'batch');
+  assert.equal(getRequiredInputTabForTourStep('four-bin-classification'), null);
+  assert.equal(getRequiredInputTabForTourStep('catalog-filters'), null);
+  assert.equal(getRequiredInputTabForTourStep('review-reports'), null);
+  assert.equal(getRequiredInputTabForTourStep('reset-lab'), null);
+  assert.equal(getRequiredInputTabForTourStep('impact-profile-modes'), null);
+  assert.equal(getRequiredInputTabForTourStep(undefined), null);
+
+  const checkBinStep = AI_SORTER_TOUR_STEPS.find((s) => s.id === 'check-bin');
+  assert.ok(checkBinStep);
+  assert.equal(checkBinStep.targetSelector, '#check-bin-search-btn[data-tour="check-bin-btn"]');
+  assert.match(checkBinStep.description, /magnifying glass/i);
+
+  const uploadStep = AI_SORTER_TOUR_STEPS.find((s) => s.id === 'image-upload');
+  assert.ok(uploadStep);
+  assert.equal(uploadStep.targetSelector, '#multi-image-dropzone[data-tour="image-upload-zone"]');
+  assert.doesNotMatch(uploadStep.description, /Use a Photo/i);
+  assert.match(uploadStep.description, /Photo Scan/i);
+  assert.match(uploadStep.description, /photo-upload icon/i);
+
+  const cameraStep = AI_SORTER_TOUR_STEPS.find((s) => s.id === 'camera-capture');
+  assert.ok(cameraStep);
+  assert.equal(cameraStep.targetSelector, '#camera-capture-btn[data-tour="camera-capture-btn"]');
+
+  const multiStep = AI_SORTER_TOUR_STEPS.find((s) => s.id === 'multi-image-selection');
+  assert.ok(multiStep);
+  assert.equal(multiStep.targetSelector, '#multi-image-browse-btn[data-tour="multi-image-browse-btn"]');
+});
+

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   Camera,
-  Check,
   Compass,
   FileText,
   Gauge,
@@ -31,6 +30,7 @@ import {
   AI_SORTER_TOUR_STEPS,
   advanceTourState,
   createInitialTourState,
+  getRequiredInputTabForTourStep,
   hasCompletedOrSkippedAiSorterTour,
   isTrySortxAiRoute,
   retreatTourState,
@@ -52,6 +52,7 @@ import { SpecialWasteToast } from './SpecialWasteToast';
 import { BackToTopButton } from './BackToTopButton';
 import { DotField } from './DotField';
 import { GlitchSortxTitle, SortxWelcomeCaption } from './SortxWelcomeGlitch';
+import { WasteBinFolders } from './WasteBinFolders';
 import {
   AUTO_SORT_AFTER_CURSOR_MS,
   computeIntroScrollChoreography,
@@ -382,23 +383,18 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     }, AUTO_SORT_AFTER_CURSOR_MS);
   }, [visitMode, stageFailed, handleStartSortingScroll]);
 
-  // Automatically reveal the matching input tab whenever the guided tour highlights a feature inside it
-  useEffect(() => {
-    if (!tourState.open || tourState.phase !== 'steps') return;
-    const step = AI_SORTER_TOUR_STEPS[tourState.stepIndex];
-    if (!step) return;
-    if (step.id === 'waste-search' || step.id === 'check-bin') {
-      setActiveInputTab('search');
-    } else if (
-      step.id === 'image-upload' ||
-      step.id === 'camera-capture' ||
-      step.id === 'multi-image-selection'
-    ) {
-      setActiveInputTab('photo');
-    } else if (step.id === 'import-waste-list') {
-      setActiveInputTab('batch');
+  const syncInputTabForTourState = useCallback((state: TourFlowState) => {
+    if (!state.open || state.phase !== 'steps') return;
+    const required = getRequiredInputTabForTourStep(AI_SORTER_TOUR_STEPS[state.stepIndex]?.id);
+    if (required) {
+      setActiveInputTab(required);
     }
-  }, [tourState.open, tourState.phase, tourState.stepIndex]);
+  }, []);
+
+  // Keep input tab synced if tour state is opened externally
+  useEffect(() => {
+    syncInputTabForTourState(tourState);
+  }, [tourState, syncInputTabForTourState]);
 
   // Delay guided tour auto-launch until user enters the theater/search workspace (fires once per visit)
   const tourAutoLaunchedRef = useRef(false);
@@ -415,11 +411,13 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
         shouldAutoLaunchAiSorterTour(window.location.hash, window.location.search)
       ) {
         tourAutoLaunchedRef.current = true;
-        setTourState(createInitialTourState(true));
+        const initial = createInitialTourState(true);
+        syncInputTabForTourState(initial);
+        setTourState(initial);
       }
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [effectiveInWorkspace]);
+  }, [effectiveInWorkspace, syncInputTabForTourState]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -435,17 +433,22 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
   const handleTourNext = useCallback(() => {
     setTourState((prev) => {
       const next = advanceTourState(prev);
+      syncInputTabForTourState(next);
       if (next.phase === 'complete' || !next.open) {
         saveAiSorterTourStatus('completed');
         setTourSeen(true);
       }
       return next;
     });
-  }, []);
+  }, [syncInputTabForTourState]);
 
   const handleTourBack = useCallback(() => {
-    setTourState((prev) => retreatTourState(prev));
-  }, []);
+    setTourState((prev) => {
+      const next = retreatTourState(prev);
+      syncInputTabForTourState(next);
+      return next;
+    });
+  }, [syncInputTabForTourState]);
 
   const handleTourSkip = useCallback(() => {
     saveAiSorterTourStatus('skipped');
@@ -461,8 +464,10 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
 
   const handleReplayTour = useCallback(() => {
     setReviewerOpen(false);
-    setTourState(createInitialTourState(true));
-  }, []);
+    const initial = createInitialTourState(true);
+    syncInputTabForTourState(initial);
+    setTourState(initial);
+  }, [syncInputTabForTourState]);
 
   useEffect(() => {
     try {
@@ -486,13 +491,16 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
     [sortedIdSet, inFlightIds]
   );
 
-  const visibleCatalog = useMemo(() => {
-    return ALL_CATALOG_ITEMS.filter((item) => {
-      if (filter === 'all') return true;
-      if (filter === 'remaining') return !sortedIdSet.has(item.id);
-      return item.category === filter;
+  const handleOpenSearch = useCallback(() => {
+    setActiveInputTab('search');
+    window.requestAnimationFrame(() => {
+      const hub = document.getElementById('input-hub');
+      hub?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => {
+        document.getElementById('custom-waste-input')?.focus();
+      }, 320);
     });
-  }, [filter, sortedIdSet]);
+  }, []);
 
   const enqueueItems = useCallback((items: WasteItem[]) => {
     if (items.length === 0) return;
@@ -1415,6 +1423,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                 </button>
               )}
               <button
+                id="review-reports-btn"
                 type="button"
                 data-tour="review-reports-btn"
                 onClick={() => setReviewerOpen(true)}
@@ -1424,6 +1433,7 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
                 <span>Review Reports</span>
               </button>
               <button
+                id="reset-lab-btn"
                 type="button"
                 data-tour="reset-lab-btn"
                 onClick={handleReset}
@@ -1435,88 +1445,19 @@ export function AiSortingLab({ onBackHome, fromLanding = false }: AiSortingLabPr
             </div>
           </div>
 
-          {/* Interactive Catalog Grid */}
-          <div
-            id="waste-catalog-list"
-            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3.5"
-          >
-            {visibleCatalog.map((item) => {
-              const isSorted = sortedIdSet.has(item.id);
-              const isQueued = inFlightIds.has(item.id);
-              const isSelected = selectedIds.has(item.id);
-              const meta = BIN_META[item.category];
-
-              return (
-                <div
-                  key={item.id}
-                  style={
-                    isSorted
-                      ? { backgroundColor: meta.bgCss, borderColor: meta.borderCss }
-                      : undefined
-                  }
-                  className={`relative rounded-xl border p-4 transition-all ${
-                    isSorted
-                      ? 'opacity-75'
-                      : isSelected
-                        ? 'bg-[#1d3129] border-[#4ec48d]'
-                        : isQueued
-                          ? 'bg-[#1a2b24] border-[#56a8e2]'
-                          : 'bg-[var(--color-lab-surface)] border-[var(--color-lab-border)] hover:border-[#4c7161] hover:bg-[var(--color-lab-surface-elevated)]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 mb-2.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-sm mt-1 shrink-0"
-                      style={{ backgroundColor: item.primaryColor }}
-                      aria-hidden="true"
-                    />
-                    {!isSorted && !isQueued && (
-                      <button
-                        type="button"
-                        onClick={(e) => toggleSelect(e, item.id)}
-                        aria-label={`Select ${item.name} for batch sorting`}
-                        className={`w-5 h-5 rounded border flex items-center justify-center transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#3ba976] border-[#3ba976] text-[#0b1410]'
-                            : 'border-[#3a5247] hover:border-[#7ca392]'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </button>
-                    )}
-                    {isSorted && (
-                      <span className="text-[11px] font-semibold" style={{ color: meta.textCss }}>
-                        {meta.shortLabel}
-                      </span>
-                    )}
-                    {isQueued && (
-                      <span className="text-[11px] font-medium text-[#d9b56c]">
-                        Sorting…
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleItemClick(item)}
-                    disabled={isSorted || isQueued}
-                    aria-label={
-                      isSorted
-                        ? `${item.name} already sorted into ${meta.label}`
-                        : `Sort ${item.name}`
-                    }
-                    className="w-full text-left cursor-pointer disabled:cursor-default focus:outline-none"
-                  >
-                    <h3 className="text-sm font-semibold text-white leading-snug mb-1">
-                      {item.name}
-                    </h3>
-                    <p className="text-[11px] text-[var(--color-lab-muted)] tabular-nums">
-                      {item.weightGrams} g · {item.stream}
-                    </p>
-                  </button>
-                </div>
-              );
-            })}
+          {/* Interactive 3D Bin Folders */}
+          <div id="waste-catalog-list" className="scroll-mt-24">
+            <WasteBinFolders
+              catalogItems={ALL_CATALOG_ITEMS}
+              sortedIdSet={sortedIdSet}
+              inFlightIds={inFlightIds}
+              selectedIds={selectedIds}
+              filter={filter}
+              onToggleSelect={toggleSelect}
+              onSortItem={handleItemClick}
+              onSortFolderRemaining={enqueueItems}
+              onOpenSearch={handleOpenSearch}
+            />
           </div>
         </section>
 

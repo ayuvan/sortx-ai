@@ -131,6 +131,7 @@ export function WasteFileUploader({ onEnqueueBatch }: WasteFileUploaderProps) {
   return (
     <div>
       <div
+        id="import-waste-list-zone"
         data-tour="import-waste-list"
         onDragOver={(e) => {
           e.preventDefault();

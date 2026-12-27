@@ -47,10 +47,12 @@ export interface StorageLike {
 
 export const AI_SORTER_TOUR_STORAGE_KEY = 'sortx_ai_sorter_tour_status_v1';
 
+export type TourInputTab = 'search' | 'photo' | 'batch';
+
 export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
   {
     id: 'waste-search',
-    targetSelector: '[data-tour="waste-search-input"]',
+    targetSelector: '#custom-waste-input[data-tour="waste-search-input"]',
     title: 'Search Any Waste Item',
     description:
       'Type any household item—such as a pizza box, used battery, or tea bag—to look up its verified bin and preparation rule.',
@@ -59,37 +61,37 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
   },
   {
     id: 'check-bin',
-    targetSelector: '[data-tour="check-bin-btn"]',
+    targetSelector: '#check-bin-search-btn[data-tour="check-bin-btn"]',
     title: 'Check Bin & Sort',
     description:
-      'Click Check Bin to verify the exact waste stream, review disposal warnings, and launch the item into the 3D sorter.',
+      'Click the magnifying glass (Check Bin) icon on the left of the search bar to verify the exact waste stream, review disposal warnings, and launch the item into the 3D sorter.',
     preferredPlacement: 'bottom',
     padding: 6,
   },
   {
     id: 'image-upload',
-    targetSelector: '[data-tour="image-upload-zone"]',
+    targetSelector: '#multi-image-dropzone[data-tour="image-upload-zone"]',
     title: 'Upload Waste Images',
     description:
-      'Drag and drop waste photos here—or use the quick "Use a Photo" button above—to identify items with AI vision (JPG, PNG, or WEBP).',
+      'Drag and drop waste photos into this Photo Scan upload area—or use the photo-upload icon on the right side of the Search bar for a quick single scan—to identify items with AI vision (JPG, PNG, or WEBP).',
     preferredPlacement: 'top',
     padding: 8,
   },
   {
     id: 'camera-capture',
-    targetSelector: '[data-tour="camera-capture-btn"]',
+    targetSelector: '#camera-capture-btn[data-tour="camera-capture-btn"]',
     title: 'Live Camera Capture',
     description:
-      'Open your device camera directly from here to snap waste items in real time and queue them straight into your batch.',
+      'Click Open Camera directly from here to open your device camera, snap waste items in real time, and queue them straight into your batch.',
     preferredPlacement: 'top',
     padding: 6,
   },
   {
     id: 'multi-image-selection',
-    targetSelector: '[data-tour="multi-image-browse-btn"]',
+    targetSelector: '#multi-image-browse-btn[data-tour="multi-image-browse-btn"]',
     title: 'Multiple Image Selection',
     description:
-      'Select up to 8 photos at once, add more images anytime, and analyze every item together into Wet, Dry, Sanitary, or Special waste.',
+      'Click Browse Files (or Add More Images) to select up to 8 photos at once, add more images anytime, and analyze every item together into Wet, Dry, Sanitary, or Special waste.',
     preferredPlacement: 'top',
     padding: 6,
   },
@@ -114,7 +116,7 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
   },
   {
     id: 'import-waste-list',
-    targetSelector: '[data-tour="import-waste-list"]',
+    targetSelector: '#import-waste-list-zone[data-tour="import-waste-list"]',
     title: 'Import a Waste List',
     description:
       'Upload a .txt or .json file—or download a sample template—to classify and queue an entire list of waste items in one step.',
@@ -123,7 +125,7 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
   },
   {
     id: 'review-reports',
-    targetSelector: '[data-tour="review-reports-btn"]',
+    targetSelector: '#review-reports-btn[data-tour="review-reports-btn"]',
     title: 'Sorting Results & Review Reports',
     description:
       'Watch live sorting status below the 3D stage, and open Review Reports here to inspect or approve community item reports.',
@@ -132,7 +134,7 @@ export const AI_SORTER_TOUR_STEPS: readonly TourStepDefinition[] = [
   },
   {
     id: 'reset-lab',
-    targetSelector: '[data-tour="reset-lab-btn"]',
+    targetSelector: '#reset-lab-btn[data-tour="reset-lab-btn"]',
     title: 'Reset Your Session',
     description:
       'Use Reset anytime to clear bin counters, empty active search cards, and begin a fresh sorting run.',
@@ -251,6 +253,23 @@ export function retreatTourState(
     return state;
   }
   return { open: true, phase: 'steps', stepIndex: state.stepIndex - 1 };
+}
+
+/**
+ * Returns the input hub tab (`search` | `photo` | `batch`) that must be active
+ * for the given guided tour step so its target control is visible immediately.
+ */
+export function getRequiredInputTabForTourStep(stepId: string | undefined): TourInputTab | null {
+  if (stepId === 'waste-search' || stepId === 'check-bin') return 'search';
+  if (
+    stepId === 'image-upload' ||
+    stepId === 'camera-capture' ||
+    stepId === 'multi-image-selection'
+  ) {
+    return 'photo';
+  }
+  if (stepId === 'import-waste-list') return 'batch';
+  return null;
 }
 
 export function expandRect(rect: RectBox, padding: number): RectBox {

@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { HomePage } from './components/HomePage';
 import { AiSortingLab } from './components/AiSortingLab';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PixelCursor } from './components/PixelCursor';
-
-type SiteView = 'home' | 'ai-lab';
+import { resolveSiteView, type SiteView } from './utils/appRoutes';
 
 function getInitialView(): SiteView {
   if (typeof window === 'undefined') return 'home';
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('autostart') === '1' || window.location.hash === '#/ai-sorter') {
-    return 'ai-lab';
-  }
-  return 'home';
+  return resolveSiteView(window.location.hash, window.location.search, window.location.pathname);
 }
 
 const SORTX_HISTORY_KEY = 'sortx_redirected_from_home';
@@ -43,8 +39,13 @@ export default function App() {
   viewRef.current = view;
 
   useEffect(() => {
-    const onHashChange = () => {
-      const next: SiteView = window.location.hash === '#/ai-sorter' ? 'ai-lab' : 'home';
+    const syncViewFromLocation = () => {
+      const next = resolveSiteView(
+        window.location.hash,
+        window.location.search,
+        window.location.pathname,
+        viewRef.current
+      );
       if (next !== viewRef.current) {
         if (viewRef.current === 'home' && next === 'ai-lab') {
           recordSortxHistory();
@@ -58,11 +59,15 @@ export default function App() {
         setView(next);
       }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncViewFromLocation);
+    window.addEventListener('popstate', syncViewFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncViewFromLocation);
+      window.removeEventListener('popstate', syncViewFromLocation);
+    };
   }, []);
 
-  const navigateTo = (next: SiteView) => {
+  const navigateTo = (next: Exclude<SiteView, 'not-found'>) => {
     if (viewRef.current === 'home' && next === 'ai-lab') {
       recordSortxHistory();
       setHasVisitedSortx(true);
@@ -73,6 +78,9 @@ export default function App() {
       setEnteredViaLanding(false);
     }
     setView(next);
+    if (window.location.pathname !== '/' && window.location.pathname !== '/index.html') {
+      window.history.replaceState(null, '', '/');
+    }
     window.location.hash = next === 'ai-lab' ? '#/ai-sorter' : '#/';
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
@@ -84,6 +92,11 @@ export default function App() {
         <AiSortingLab
           onBackHome={() => navigateTo('home')}
           fromLanding={enteredViaLanding}
+        />
+      ) : view === 'not-found' ? (
+        <NotFoundPage
+          onGoHome={() => navigateTo('home')}
+          onOpenAiLab={() => navigateTo('ai-lab')}
         />
       ) : (
         <HomePage

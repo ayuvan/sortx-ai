@@ -103,45 +103,68 @@ export function AiSorterGuidedTour({
   useEffect(() => {
     if (!open || phase !== 'steps' || !activeStep) return;
 
-    const el = findStepTarget(activeStep);
-    if (!el) {
-      setSpotlightRect(null);
-      return;
-    }
-
-    const rect = el.getBoundingClientRect();
-    const targetDocTop = rect.top + window.scrollY;
-    const desiredScrollY = computeScrollTargetY(
-      targetDocTop,
-      rect.height,
-      window.innerHeight,
-      document.documentElement.scrollHeight,
-      activeStep.preferredPlacement,
-      getStickyTopOffset()
-    );
-
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (Math.abs(window.scrollY - desiredScrollY) > 18) {
-      window.scrollTo({
-        top: desiredScrollY,
-        behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      });
-    }
-
-    // Track continuously during smooth scroll settling
     let rafId = 0;
     let frames = 0;
+    let didScroll = false;
+
+    const getIntroTravel = (): number => {
+      const track = document.querySelector<HTMLElement>('[data-testid="sortx-intro-track"]');
+      return track ? Math.max(0, track.offsetHeight - window.innerHeight) : 0;
+    };
+
     const track = () => {
+      const el = findStepTarget(activeStep);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        // Wait until tabpanel unhides and target has real layout bounds before scrolling.
+        if (rect.width > 0 && rect.height > 0 && !didScroll) {
+          didScroll = true;
+          const travel = getIntroTravel();
+          let desiredScrollY = window.scrollY;
+
+          if (el.closest('header')) {
+            // Fixed top header control: keep workspace scrolled >= travel so header stays opaque.
+            desiredScrollY = Math.max(window.scrollY, travel);
+          } else if (el.closest('[data-testid="sortx-intro-track"]')) {
+            // Sticky 3D stage control: scroll directly to settled theater frame offset.
+            desiredScrollY = travel;
+          } else {
+            const targetDocTop = rect.top + window.scrollY;
+            desiredScrollY = computeScrollTargetY(
+              targetDocTop,
+              rect.height,
+              window.innerHeight,
+              document.documentElement.scrollHeight,
+              activeStep.preferredPlacement,
+              getStickyTopOffset()
+            );
+            // Keep scrollY >= travel so the theater stage never morphs back toward the intro overlay.
+            if (travel > 0) {
+              desiredScrollY = Math.max(desiredScrollY, travel);
+            }
+          }
+
+          if (Math.abs(window.scrollY - desiredScrollY) > 18) {
+            window.scrollTo({
+              top: desiredScrollY,
+              behavior: prefersReducedMotion ? 'auto' : 'smooth',
+            });
+          }
+        }
+      }
+
       measureTarget();
       frames += 1;
-      if (frames < 36) {
+      if (frames < 90) {
         rafId = window.requestAnimationFrame(track);
       }
     };
-    rafId = window.requestAnimationFrame(track);
+
+    track();
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -163,6 +186,7 @@ export function AiSorterGuidedTour({
     };
 
     window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true });
+    window.addEventListener('scrollend', measureTarget, { passive: true, capture: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
 
     let observer: ResizeObserver | null = null;
@@ -178,6 +202,7 @@ export function AiSorterGuidedTour({
 
     return () => {
       window.removeEventListener('scroll', scheduleMeasure, { capture: true });
+      window.removeEventListener('scrollend', measureTarget, { capture: true });
       window.removeEventListener('resize', scheduleMeasure);
       observer?.disconnect();
     };

@@ -256,6 +256,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
               {/* Left Magnifier Glass Icon (Submit Search) */}
               <div className="group sortx-search-icon-btn">
                 <button
+                  id="check-bin-search-btn"
                   type="submit"
                   data-tour="check-bin-btn"
                   disabled={queryLoading}
@@ -315,7 +316,9 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
               <div className="group absolute top-[8px] right-[8px] z-[4]">
                 <div className="sortx-search-upload-btn-inner">
                   <button
+                    id="search-photo-upload-btn"
                     type="button"
+                    data-tour="quick-photo-upload-btn"
                     disabled={queryLoading}
                     onClick={() => photoInputRef.current?.click()}
                     aria-label="Upload photo — Identify item with AI"
