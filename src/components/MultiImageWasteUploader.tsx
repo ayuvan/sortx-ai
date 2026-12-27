@@ -483,7 +483,7 @@ export function MultiImageWasteUploader({ onSortClassified }: MultiImageWasteUpl
       id="multi-image-upload"
       aria-labelledby="multi-image-upload-heading"
       data-testid="multi-image-uploader"
-      className="mb-8 rounded-2xl border border-[#263e34] bg-[#0e1b16]/78 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.28)] p-5 sm:p-6"
+      className="rounded-2xl border border-[#263e34] bg-[#0e1b16]/78 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.28)] p-5 sm:p-6"
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">

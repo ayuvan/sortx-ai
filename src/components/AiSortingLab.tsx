@@ -2,13 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
+  Camera,
   Check,
   Compass,
+  FileText,
   Gauge,
   Leaf,
-  Play,
   Recycle,
   RotateCcw,
+  Search,
   Shield,
   Trees,
   Volume2,
@@ -27,6 +29,7 @@ import type { FoundResponse } from '../utils/wasteSearch';
 import type { PaceMode } from '../utils/trajectoryMath';
 import type { GardenTheme } from '../three/gardenBackgrounds';
 import {
+  AI_SORTER_TOUR_STEPS,
   advanceTourState,
   createInitialTourState,
   hasCompletedOrSkippedAiSorterTour,
@@ -167,9 +170,30 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
   // Reviewer panel modal
   const [reviewerOpen, setReviewerOpen] = useState(false);
 
+  // Calm task-based input hub tab state (Search | Photo Scan | Batch List)
+  const [activeInputTab, setActiveInputTab] = useState<'search' | 'photo' | 'batch'>('search');
+
   // Page-scoped First-Time User Guided Tour (ONLY on Try SortX AI page)
   const [tourState, setTourState] = useState<TourFlowState>(() => createInitialTourState(false));
   const [tourSeen, setTourSeen] = useState<boolean>(() => hasCompletedOrSkippedAiSorterTour());
+
+  // Automatically reveal the matching input tab whenever the guided tour highlights a feature inside it
+  useEffect(() => {
+    if (!tourState.open || tourState.phase !== 'steps') return;
+    const step = AI_SORTER_TOUR_STEPS[tourState.stepIndex];
+    if (!step) return;
+    if (step.id === 'waste-search' || step.id === 'check-bin') {
+      setActiveInputTab('search');
+    } else if (
+      step.id === 'image-upload' ||
+      step.id === 'camera-capture' ||
+      step.id === 'multi-image-selection'
+    ) {
+      setActiveInputTab('photo');
+    } else if (step.id === 'import-waste-list') {
+      setActiveInputTab('batch');
+    }
+  }, [tourState.open, tourState.phase, tourState.stepIndex]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -482,20 +506,19 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
 
           <button
             type="button"
+            data-testid="header-sort-all-btn"
             onClick={remainingCatalogItems.length > 0 ? handleSortAllRemaining : handleReset}
-            className="px-4 py-2 text-xs font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4ec48d] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
+            className="sortx-pearl-btn shrink-0"
           >
-            {remainingCatalogItems.length > 0 ? (
-              <>
-                <Play className="w-3.5 h-3.5" />
-                <span>Sort All ({remainingCatalogItems.length})</span>
-              </>
-            ) : (
-              <>
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Lab</span>
-              </>
-            )}
+            <div className="sortx-pearl-wrap">
+              <p>
+                <span className="sortx-pearl-spark sortx-pearl-spark-idle" aria-hidden="true">✧</span>
+                <span className="sortx-pearl-spark sortx-pearl-spark-hover" aria-hidden="true">✦</span>
+                {remainingCatalogItems.length > 0
+                  ? `Sort All (${remainingCatalogItems.length})`
+                  : 'Reset Lab'}
+              </p>
+            </div>
           </button>
         </div>
       </header>
@@ -716,12 +739,48 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
         </>
         )}
 
-        {/* ── Search Guide, Catalog & Custom Uploads ── */}
-        <section id="catalog" className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-8">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--color-lab-muted)]">
-              Try SortX AI · Search items, scan photos, or sort from the catalog
-            </p>
+        {/* ── 3-Tab Input Hub: Search | Photo Scan | Batch List ── */}
+        <section
+          id="input-hub"
+          className="scroll-mt-20 max-w-[1320px] mx-auto px-6 md:px-10 pt-8 pb-4"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Choose how to add waste items"
+              className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[var(--color-lab-surface)]/90 border border-[var(--color-lab-border)] backdrop-blur-sm"
+            >
+              {(
+                [
+                  { id: 'search', label: 'Search', icon: Search },
+                  { id: 'photo', label: 'Photo Scan', icon: Camera },
+                  { id: 'batch', label: 'Batch List', icon: FileText },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = activeInputTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`input-tab-${id}`}
+                    aria-selected={active}
+                    aria-controls={`input-panel-${id}`}
+                    data-testid={`input-tab-${id}`}
+                    onClick={() => setActiveInputTab(id)}
+                    className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-[#20382e] text-white shadow-[inset_0_1px_0_rgba(167,243,208,0.18)]'
+                        : 'text-[var(--color-lab-muted)] hover:text-white'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#6ee7b7]' : ''}`} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               onClick={handleReplayTour}
@@ -733,25 +792,65 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
             </button>
           </div>
 
-          <GuideSearch
-            key={resetSignal}
-            onFound={(found) => enqueueItems([buildWasteItemFromGuide(found)])}
-            onAiEstimate={(item) => enqueueItems([item])}
-          />
+          <div
+            role="tabpanel"
+            id="input-panel-search"
+            aria-labelledby="input-tab-search"
+            hidden={activeInputTab !== 'search'}
+          >
+            <GuideSearch
+              key={resetSignal}
+              onFound={(found) => enqueueItems([buildWasteItemFromGuide(found)])}
+              onAiEstimate={(item) => enqueueItems([item])}
+            />
+          </div>
 
-          <MultiImageWasteUploader
-            key={`multi-img-${resetSignal}`}
-            onSortClassified={(entries) =>
-              enqueueItems(
-                entries.map((entry) =>
-                  entry.kind === 'guide' ? buildWasteItemFromGuide(entry.found) : entry.item
+          <div
+            role="tabpanel"
+            id="input-panel-photo"
+            aria-labelledby="input-tab-photo"
+            hidden={activeInputTab !== 'photo'}
+          >
+            <MultiImageWasteUploader
+              key={`multi-img-${resetSignal}`}
+              onSortClassified={(entries) =>
+                enqueueItems(
+                  entries.map((entry) =>
+                    entry.kind === 'guide' ? buildWasteItemFromGuide(entry.found) : entry.item
+                  )
                 )
-              )
-            }
-          />
+              }
+            />
+          </div>
 
-          {/* Toolbar Row: 4-Bin Filter Tabs + Batch & Reviewer Actions */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          <div
+            role="tabpanel"
+            id="input-panel-batch"
+            aria-labelledby="input-tab-batch"
+            hidden={activeInputTab !== 'batch'}
+          >
+            <WasteFileUploader onEnqueueBatch={enqueueItems} />
+          </div>
+        </section>
+
+        {/* ── Waste Catalog Section (Filter Tabs glued directly above cards) ── */}
+        <section
+          id="catalog"
+          className="scroll-mt-20 max-w-[1320px] mx-auto px-6 md:px-10 pt-6 pb-10"
+        >
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white">
+                Waste Catalog
+              </h2>
+              <p className="text-xs text-[var(--color-lab-muted)] mt-0.5">
+                Click any item to sort it in 3D, or tick checkboxes to batch-sort multiple items together.
+              </p>
+            </div>
+          </div>
+
+          {/* Toolbar Row: 4-Bin Filter Tabs + Catalog Actions glued directly above the grid */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
             <div
               data-tour="catalog-filter-tabs"
               className="inline-flex flex-wrap items-center p-1 bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] rounded-lg"
@@ -815,9 +914,6 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
               </button>
             </div>
           </div>
-
-          {/* Batch Import Extension (.txt / .json waste files) */}
-          <WasteFileUploader onEnqueueBatch={enqueueItems} />
 
           {/* Interactive Catalog Grid */}
           <div

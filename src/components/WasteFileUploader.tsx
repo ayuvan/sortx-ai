@@ -129,7 +129,7 @@ export function WasteFileUploader({ onEnqueueBatch }: WasteFileUploaderProps) {
   };
 
   return (
-    <div className="mb-8">
+    <div>
       <div
         data-tour="import-waste-list"
         onDragOver={(e) => {
