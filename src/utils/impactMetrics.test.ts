@@ -10,6 +10,7 @@ import {
   calculateImpactSummary,
   calculateQuizScore,
   formatWeight,
+  getItemCo2UnavailableReason,
 } from './impactMetrics';
 import {
   computeCannonKickOffset,
@@ -247,4 +248,85 @@ test('getIdleTourState cycles Sakura Day/Night every 2.5s and Voxel Walk/Orbit e
   assert.equal(getIdleTourState('voxel', 6.1).label, 'Orbit View');
   assert.equal(getIdleTourState('voxel', 12.1).label, 'Walk View');
   assert.equal(getIdleTourState('voxel', 6.1).isNight, false);
+});
+
+test('unavailable metrics distinguish no eligible waste, missing calculation factor, insufficient information, and recalculate dynamically', () => {
+  const sanitaryPad = findWasteItemById('used-sanitary-pad')!;
+  const milkCarton = findWasteItemById('milk-carton')!;
+  const aluminumCan = findWasteItemById('aluminum-can')!;
+  const petBottle = findWasteItemById('pet-bottle')!;
+  const bananaPeel = findWasteItemById('banana-peel')!;
+
+  // 1. Sanitary-only session => No eligible waste data across all 5 environmental metrics
+  const sanitarySummary = calculateImpactSummary([sanitaryPad]);
+  assert.equal(sanitarySummary.co2AvoidedKg.value, null);
+  assert.equal(sanitarySummary.co2AvoidedKg.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(sanitarySummary.energySavedKwh.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(sanitarySummary.waterSavedLiters.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(sanitarySummary.compostYieldGrams.unavailableReason?.kind, 'no_eligible_waste');
+  assert.match(sanitarySummary.compostYieldGrams.unavailableReason?.explanation ?? '', /compostable organic waste/i);
+  assert.equal(sanitarySummary.methanePreventedGrams.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(sanitarySummary.streams[0].co2UnavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(
+    getItemCo2UnavailableReason(sanitaryPad, sanitarySummary.itemImpacts[0].impact)?.kind,
+    'no_eligible_waste'
+  );
+
+  // 2. Beverage carton (known multi-layer dry material without standardized WARM/water/CH4 factors)
+  const cartonSummary = calculateImpactSummary([milkCarton]);
+  assert.equal(cartonSummary.co2AvoidedKg.value, null);
+  assert.equal(cartonSummary.co2AvoidedKg.unavailableReason?.kind, 'missing_factor');
+  assert.equal(cartonSummary.energySavedKwh.unavailableReason?.kind, 'missing_factor');
+  assert.equal(cartonSummary.waterSavedLiters.unavailableReason?.kind, 'missing_factor');
+  assert.equal(cartonSummary.compostYieldGrams.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(cartonSummary.methanePreventedGrams.unavailableReason?.kind, 'missing_factor');
+  assert.equal(cartonSummary.streams[0].co2UnavailableReason?.kind, 'missing_factor');
+  assert.equal(
+    getItemCo2UnavailableReason(milkCarton, cartonSummary.itemImpacts[0].impact)?.kind,
+    'missing_factor'
+  );
+
+  // 3. Aluminum can alone => CO2 & Energy modeled; Water missing_factor; Compost no_eligible_waste; Methane modeled as 0
+  const aluminumSummary = calculateImpactSummary([aluminumCan]);
+  assert.ok(aluminumSummary.co2AvoidedKg.value !== null && aluminumSummary.co2AvoidedKg.value > 0);
+  assert.equal(aluminumSummary.co2AvoidedKg.unavailableReason, null);
+  assert.ok(aluminumSummary.energySavedKwh.value !== null && aluminumSummary.energySavedKwh.value > 0);
+  assert.equal(aluminumSummary.waterSavedLiters.value, null);
+  assert.equal(aluminumSummary.waterSavedLiters.unavailableReason?.kind, 'missing_factor');
+  assert.equal(aluminumSummary.compostYieldGrams.value, null);
+  assert.equal(aluminumSummary.compostYieldGrams.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(aluminumSummary.methanePreventedGrams.value, 0);
+  assert.equal(aluminumSummary.methanePreventedGrams.unavailableReason, null);
+
+  // 4. Unspecified custom dry item => Insufficient information
+  const unspecifiedDry = {
+    ...petBottle,
+    id: 'custom-unspecified-1',
+    name: 'Mystery Dry Packaging',
+    isCustom: true,
+  };
+  const customSummary = calculateImpactSummary([unspecifiedDry]);
+  assert.equal(customSummary.co2AvoidedKg.value, null);
+  assert.equal(customSummary.co2AvoidedKg.unavailableReason?.kind, 'insufficient_info');
+  assert.equal(customSummary.energySavedKwh.unavailableReason?.kind, 'insufficient_info');
+  assert.equal(customSummary.waterSavedLiters.unavailableReason?.kind, 'insufficient_info');
+  assert.equal(customSummary.methanePreventedGrams.unavailableReason?.kind, 'insufficient_info');
+  assert.equal(customSummary.compostYieldGrams.unavailableReason?.kind, 'no_eligible_waste');
+  assert.equal(
+    getItemCo2UnavailableReason(unspecifiedDry, customSummary.itemImpacts[0].impact)?.kind,
+    'insufficient_info'
+  );
+
+  // 5. Dynamic recalculation: adding eligible PET bottle + Banana Peel unlocks all 5 metrics
+  const updatedSummary = calculateImpactSummary([sanitaryPad, milkCarton, petBottle, bananaPeel]);
+  assert.ok(updatedSummary.co2AvoidedKg.value !== null && updatedSummary.co2AvoidedKg.value > 0);
+  assert.equal(updatedSummary.co2AvoidedKg.unavailableReason, null);
+  assert.ok(updatedSummary.energySavedKwh.value !== null && updatedSummary.energySavedKwh.value > 0);
+  assert.equal(updatedSummary.energySavedKwh.unavailableReason, null);
+  assert.ok(updatedSummary.waterSavedLiters.value !== null && updatedSummary.waterSavedLiters.value > 0);
+  assert.equal(updatedSummary.waterSavedLiters.unavailableReason, null);
+  assert.ok(updatedSummary.compostYieldGrams.value !== null && updatedSummary.compostYieldGrams.value > 0);
+  assert.equal(updatedSummary.compostYieldGrams.unavailableReason, null);
+  assert.ok(updatedSummary.methanePreventedGrams.value !== null && updatedSummary.methanePreventedGrams.value > 0);
+  assert.equal(updatedSummary.methanePreventedGrams.unavailableReason, null);
 });

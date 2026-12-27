@@ -1,13 +1,35 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Flag, HelpCircle, Leaf, Loader2, Recycle, Search, Shield, Sparkles } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { AlertTriangle, Flag, HelpCircle, ImageUp, Leaf, Loader2, Recycle, Shield, Sparkles } from 'lucide-react';
 import { BIN_META, type WasteCategory, type WasteItem } from '../data/wasteCatalog';
 import {
   classifyWasteItem,
   getWasteGuideResult,
   searchWasteGuide,
+  searchWithPhoto,
   submitWasteReport,
 } from '../services/wasteAiClient';
 import { isUnidentified, type FoundResponse, type GuideSearchResponse } from '../utils/wasteSearch';
+
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // the server's limit too
+
+const PHOTO_SIDE_PX = 1024; // plenty for the AI to recognise one item
+
+// Makes a phone photo much smaller, so it uploads quickly. Drawing it again also
+// drops hidden details such as where it was taken.
+async function shrinkPhoto(photo: File): Promise<File> {
+  try {
+    const image = await createImageBitmap(photo);
+    const scale = Math.min(1, PHOTO_SIDE_PX / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+    return small ? new File([small], 'photo.jpg', { type: 'image/jpeg' }) : photo;
+  } catch {
+    return photo; // the browser cannot open it, so let the server check it
+  }
+}
 
 interface GuideSearchProps {
   // The sorting page uses these to play the 3D animation.
@@ -42,12 +64,49 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
   const [reportFeedback, setReportFeedback] = useState<string | null>(null);
   const [aiEstimate, setAiEstimate] = useState<WasteItem | null>(null);
 
+  // Photo search: photoName is what the AI thinks the photo shows
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoName, setPhotoName] = useState<string | null>(null);
+
   const handleGuideResult = (response: GuideSearchResponse) => {
     setGuideResponse(response);
     setAiEstimate(null);
     setReportOpen(false);
     setReportFeedback(null);
     if (response.status === 'found') onFound?.(response);
+  };
+
+  const handlePhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const original = e.target.files?.[0];
+    e.target.value = ''; // lets the same photo be picked again
+    if (!original) return;
+    setGuideResponse(null);
+    setPhotoName(null);
+    setReportFeedback(null);
+    setQueryError(null);
+    setQueryLoading(true);
+    try {
+      const photo = await shrinkPhoto(original);
+      if (photo.size > MAX_PHOTO_BYTES) {
+        setQueryError('That photo is larger than 8 MB. Please choose a smaller one.');
+        return;
+      }
+      const result = await searchWithPhoto(photo);
+      if (!result.ok || !result.data) {
+        setQueryError(result.error || 'We could not read that photo. Please type the item instead.');
+        return;
+      }
+      const { name, guide } = result.data;
+      if (!name) {
+        setQueryError(guide.status === 'unknown' ? guide.message : 'We could not tell what this is.');
+        return;
+      }
+      setPhotoName(name);
+      setQueryInput(name); // so it can be corrected and searched again
+      handleGuideResult(guide);
+    } finally {
+      setQueryLoading(false);
+    }
   };
 
   const handleQuerySubmit = async (e: React.FormEvent) => {
@@ -63,6 +122,7 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
     }
     setQueryLoading(true);
     setQueryError(null);
+    setPhotoName(null);
     setReportFeedback(null);
     setReportOpen(false);
     try {
@@ -158,52 +218,135 @@ export function GuideSearch({ onFound, onAiEstimate }: GuideSearchProps) {
 
   return (
     <div>
-      {/* Waste Guide Query Form */}
+      {/* Waste Guide Query Form — Emerald Conic-Gradient Search Bar (from search_bar.jsx) */}
       <form
         onSubmit={handleQuerySubmit}
-        className="mb-2 p-4 rounded-xl bg-[var(--color-lab-surface)] border border-[var(--color-lab-border)] flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+        className="mb-3"
       >
-        <div className="flex-1">
-          <label htmlFor="custom-waste-input" className="sr-only">
-            Search or enter a waste item
-          </label>
-          <input
-            id="custom-waste-input"
-            data-tour="waste-search-input"
-            type="text"
-            maxLength={80}
-            value={queryInput}
-            onChange={(e) => {
-              setQueryInput(e.target.value);
-              if (queryError) setQueryError(null);
-            }}
-            placeholder="Search any waste item (e.g., newspaper, pizza box, used battery, used sanitary pad)..."
-            className="w-full px-4 py-2.5 text-sm rounded-lg bg-[#0d1512] border border-[var(--color-lab-border)] text-white placeholder:text-[#6f8378] focus:outline-none focus:border-[#45c78a]"
-            disabled={queryLoading}
-          />
+        <div className="sortx-search-wrap">
+          <div className="sortx-search-grid" aria-hidden="true" />
+          <div className="sortx-search-poda">
+            <div className="sortx-search-glow" aria-hidden="true" />
+            <div className="sortx-search-dark-bg" aria-hidden="true" />
+            <div className="sortx-search-dark-bg" aria-hidden="true" />
+            <div className="sortx-search-dark-bg" aria-hidden="true" />
+            <div className="sortx-search-white" aria-hidden="true" />
+            <div className="sortx-search-border" aria-hidden="true" />
+
+            <div className="sortx-search-main">
+              <label htmlFor="custom-waste-input" className="sr-only">
+                Search or enter a waste item
+              </label>
+              <input
+                id="custom-waste-input"
+                data-tour="waste-search-input"
+                type="text"
+                maxLength={80}
+                value={queryInput}
+                onChange={(e) => {
+                  setQueryInput(e.target.value);
+                  if (queryError) setQueryError(null);
+                }}
+                placeholder="Search any waste item (e.g., newspaper, pizza box, used battery, used sanitary pad)..."
+                className="sortx-search-input"
+                disabled={queryLoading}
+              />
+              <div className="sortx-search-accent-mask" aria-hidden="true" />
+
+              {/* Left Magnifier Glass Icon (Submit Search) */}
+              <div className="group sortx-search-icon-btn">
+                <button
+                  type="submit"
+                  data-tour="check-bin-btn"
+                  disabled={queryLoading}
+                  aria-label={queryLoading ? 'Checking bin' : 'Check bin — Search waste item'}
+                  title={queryLoading ? 'Checking bin…' : 'Check bin — Search waste item'}
+                  className="w-full h-full flex items-center justify-center rounded-[10px] cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4ec48d]"
+                >
+                  {queryLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#6ee7b7]" />
+                  ) : (
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width={22}
+                      height={22}
+                      viewBox="0 0 24 24"
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle stroke="url(#sortx-search-ring)" r={8} cy={11} cx={11} />
+                      <line stroke="url(#sortx-search-stem)" y2="16.65" y1={22} x2="16.65" x1={22} />
+                      <defs>
+                        <linearGradient gradientTransform="rotate(50)" id="sortx-search-ring">
+                          <stop stopColor="#e6fbf0" offset="0%" />
+                          <stop stopColor="#6ee7b7" offset="55%" />
+                          <stop stopColor="#34b17a" offset="100%" />
+                        </linearGradient>
+                        <linearGradient id="sortx-search-stem">
+                          <stop stopColor="#6ee7b7" offset="0%" />
+                          <stop stopColor="#26875c" offset="100%" />
+                        </linearGradient>
+                      </defs>
+                    </svg>
+                  )}
+                </button>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute left-0 top-[calc(100%+12px)] z-30 whitespace-nowrap rounded-md border border-[#2d4f40] bg-[#0a1511]/95 px-2.5 py-1 text-[11px] font-medium text-[#d9f5e6] shadow-lg opacity-0 -translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:translate-y-0"
+                >
+                  {queryLoading ? 'Checking bin…' : 'Check bin — Search waste item'}
+                </span>
+              </div>
+
+              {/* Right Rotating Border + Image Upload Icon */}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => void handlePhotoPicked(e)}
+                aria-label="Photo of a waste item"
+                data-testid="photo-input"
+                className="hidden"
+              />
+              <div className="sortx-search-filter-border" aria-hidden="true" />
+              <div className="group absolute top-[8px] right-[8px] z-[4]">
+                <div className="sortx-search-upload-btn-inner">
+                  <button
+                    type="button"
+                    disabled={queryLoading}
+                    onClick={() => photoInputRef.current?.click()}
+                    aria-label="Upload photo — Identify item with AI"
+                    title="Upload photo — Identify item with AI"
+                    className="w-full h-full flex items-center justify-center rounded-[10px] text-[#b9e8d2] hover:text-white cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4ec48d]"
+                  >
+                    <ImageUp className="w-[18px] h-[18px]" strokeWidth={1.9} aria-hidden="true" />
+                  </button>
+                </div>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute right-0 top-[calc(100%+12px)] z-30 whitespace-nowrap rounded-md border border-[#2d4f40] bg-[#0a1511]/95 px-2.5 py-1 text-[11px] font-medium text-[#d9f5e6] shadow-lg opacity-0 -translate-y-1 transition-all duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:translate-y-0"
+                >
+                  Upload photo — Identify item with AI
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
-        <button
-          type="submit"
-          data-tour="check-bin-btn"
-          disabled={queryLoading}
-          className="px-5 py-2.5 text-sm font-semibold bg-[#3ba976] text-[#0b1410] rounded-lg hover:bg-[#4ec48d] transition-colors flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-        >
-          {queryLoading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Checking…</span>
-            </>
-          ) : (
-            <>
-              <Search className="w-4 h-4" />
-              <span>Check Bin</span>
-            </>
-          )}
-        </button>
       </form>
       <p className="mb-4 px-1 text-xs text-[var(--color-lab-muted)]">
         This guide is for Chennai. Rules in other cities may be different.
+        Photos are sent to Google to name the item. We do not save them. Please keep people and
+        addresses out of the photo.
       </p>
+
+      {photoName && (
+        <p data-testid="photo-name" className="mb-3 px-1 text-sm text-white">
+          Your photo looks like: <strong>{photoName}</strong>. If that is wrong, type the right name above.
+        </p>
+      )}
 
       {queryError && (
         <div

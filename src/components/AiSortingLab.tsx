@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
+  ArrowDownLeft,
   Check,
   Compass,
   Gauge,
@@ -332,6 +332,21 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
     stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const scrollToLabSection = useCallback((sectionId: 'stage-top' | 'waste-catalog-list' | 'impact') => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+    if (sectionId === 'stage-top') {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+
+    const target = document.getElementById(sectionId);
+    target?.scrollIntoView({ behavior, block: 'start' });
+  }, []);
+
   const handleReset = () => {
     setSortedItems([]);
     setPendingQueue([]);
@@ -434,21 +449,33 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
           </button>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--color-lab-muted)]">
-            <a href="#stage-top" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+            <button
+              type="button"
+              onClick={() => scrollToLabSection('stage-top')}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
               3D Stage
-            </a>
-            <a href="#catalog" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToLabSection('waste-catalog-list')}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
               Waste Catalog
-            </a>
-            <a href="#impact" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToLabSection('impact')}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
               Impact Metrics
-            </a>
+            </button>
             <button
               type="button"
               onClick={onBackHome}
               className="hover:text-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowDownLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Company Home</span>
             </button>
           </nav>
@@ -793,7 +820,10 @@ export function AiSortingLab({ onBackHome }: AiSortingLabProps) {
           <WasteFileUploader onEnqueueBatch={enqueueItems} />
 
           {/* Interactive Catalog Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+          <div
+            id="waste-catalog-list"
+            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3.5"
+          >
             {visibleCatalog.map((item) => {
               const isSorted = sortedIdSet.has(item.id);
               const isQueued = inFlightIds.has(item.id);

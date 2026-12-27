@@ -1,12 +1,5 @@
 import type { WasteCategory } from './wasteCatalog.ts';
 import { RESEARCHED_ITEMS } from './researchedItems.ts';
-import {
-  BYE_LAWS_LIST_2,
-  BYE_LAWS_LIST_3,
-  RULES_SANITARY_SPECIAL,
-  RULES_WET,
-  TRAINING_GUIDE,
-} from './sources.ts';
 
 export interface GuideOutcome {
   answer: string | null;
@@ -39,7 +32,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Vegetable peels',
     aliases: ['veggie peels', 'vegetable trimmings', 'veg trimmings', 'veg scraps', 'kaai thol', 'sabzi chilka'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -48,7 +41,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Vegetable peels are biodegradable food waste that can be composted.',
         prepare: 'Remove rubber bands or stickers and place directly in the green wet waste bin.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -57,7 +51,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Leftover rice',
     aliases: ['cooked rice', 'leftover cooked rice', 'old rice', 'sadam', 'chawal'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -66,7 +60,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Cooked rice is biodegradable organic food waste suited for composting or biogas.',
         prepare: 'Drain excess water or gravy and keep plastic wrap out of the green bin.',
         warning: null,
-        ...RULES_WET,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -75,7 +70,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Newspaper',
     aliases: ['daily newspaper', 'daily newspaper stack', 'newsprint', 'seithithal', 'akhbar'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -84,7 +79,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Clean dry newspaper is recyclable paper fibre.',
         prepare: 'Keep it dry and flat, away from food grease or moisture.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -93,7 +89,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Empty plastic bottle',
     aliases: ['plastic bottle', 'plastic pet bottle', 'pet bottle', 'water bottle', 'mineral water bottle'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -102,7 +98,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Empty PET plastic bottles are dry recyclables.',
         prepare: 'Empty remaining liquid, rinse lightly, and crush flat before placing in the blue bin.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -111,7 +108,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Metal drink can',
     aliases: ['aluminum soda can', 'aluminium can', 'aluminum can', 'soda can', 'drink can', 'tin can', 'steel soup tin'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -120,7 +117,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Clean metal beverage cans are recyclable in the dry waste stream.',
         prepare: 'Empty out drink residue and give a quick rinse.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -129,7 +127,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used sanitary pad',
     aliases: ['sanitary pad', 'sanitary napkin', 'used napkin', 'period pad', 'menstrual pad'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -138,7 +136,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Used sanitary pads require isolated handling in the red sanitary waste stream.',
         prepare: 'Wrap securely in newspaper or a marked disposal pouch before putting it in the red bin.',
         warning: 'Never mix wrapped sanitary waste with dry recyclables or wet food waste.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -147,7 +146,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used diaper',
     aliases: ['diaper', 'baby diaper', 'adult diaper', 'nappy'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -156,7 +155,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Used diapers are sanitary waste containing absorbent polymers and bio-residue.',
         prepare: 'Wrap tightly in newspaper or a closed pouch before placing in the red sanitary bin.',
         warning: 'Keep separate from wet compost and dry recyclables.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -165,7 +165,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used battery',
     aliases: ['battery', 'batteries', 'aa battery', 'aaa battery', 'button cell', 'dry cell'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -174,7 +174,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Batteries contain heavy metals and corrosive electrolytes that must not enter regular bins.',
         prepare: 'Keep batteries dry; tape exposed terminals if damaged, and route to the black special bin.',
         warning: 'Do not puncture, crush, or incinerate batteries.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -183,7 +184,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Expired tablets',
     aliases: ['expired medicine', 'expired medicines', 'tablets', 'pills', 'old medicine'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -192,7 +193,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Expired pharmaceuticals are hazardous special waste that can contaminate water and soil.',
         prepare: 'Keep tablets sealed inside their original blister strips and place in the black special bin.',
         warning: 'Never flush medicines down sinks or toilets.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -201,7 +203,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Old phone charger',
     aliases: ['phone charger', 'charger', 'usb cable', 'charging cable', 'broken charger', 'e-waste cable'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -210,7 +212,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Chargers and cables are electronic waste (e-waste) belonging in the black special stream.',
         prepare: 'Keep dry and coil the cable before handing it over to the special/e-waste collection.',
         warning: 'Keep e-waste separate from regular plastic or metal recyclables.',
-        ...BYE_LAWS_LIST_3,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -228,7 +231,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Clean, oil-free cardboard can be recycled with paper and cardboard.',
         prepare: 'Flatten the clean cardboard lid or box and place it in the blue dry waste bin.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
       {
         answer: 'greasy',
@@ -256,7 +260,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Clean, food-free foil can be placed with dry recyclables.',
         prepare: 'Rinse off all food residue, let dry, and scrunch into a loose ball.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
       {
         answer: 'dirty',
@@ -275,7 +280,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Milk packet',
     aliases: ['milk pouch', 'milk cover', 'plastic milk packet'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -284,7 +289,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Empty, rinsed milk packets are dry plastic packaging.',
         prepare: 'Cut open the corner without snipping off tiny loose triangles, rinse thoroughly, and dry before placing in the blue bin.',
         warning: null,
-        ...TRAINING_GUIDE,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
     ],
   },
@@ -312,7 +318,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Broken drinking glass',
     aliases: ['broken glass', 'broken tumbler', 'shattered glass', 'glass shards'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -321,7 +327,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Broken drinking glass belongs in dry waste when safely wrapped to protect sanitation workers.',
         prepare: 'Wrap firmly in several layers of thick newspaper or a rigid box and label clearly as "Broken Glass".',
         warning: 'Sharp hazard — wrap and label clearly before handing over.',
-        ...BYE_LAWS_LIST_2,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
     ],
   },
@@ -330,7 +337,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Broken tube light',
     aliases: ['tube light', 'fluorescent tube', 'broken fluorescent lamp', 'tubelight'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -339,7 +346,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Tube lights contain trace mercury and phosphor coatings and must NEVER go with ordinary dry glass.',
         prepare: 'Wear gloves, carefully wrap pieces in thick newspaper or a cardboard sleeve, label it, and place in the black special bin.',
         warning: 'Mercury & sharps hazard — do not mix with ordinary glass.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
     ],
   },
@@ -348,7 +356,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Paint tin',
     aliases: ['paint can', 'empty paint tin', 'old paint', 'chemical tin', 'thinner can'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -357,7 +365,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Paint tins and chemical containers carry solvent and heavy-metal residue.',
         prepare: 'Seal the lid tightly and keep upright inside the black special waste stream.',
         warning: 'Do not pour leftover paint into drains or open soil.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Draft guide rule — pending official source link',
+        source_url: '',
       },
     ],
   },
@@ -366,7 +375,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Coconut shell',
     aliases: ['hard coconut shell', 'coconut', 'thengai oodu', 'nariyal khol'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -375,7 +384,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: "Chennai's bye-laws list coconut shells as biodegradable.",
         prepare: 'Remove any plastic or string.',
         warning: null,
-        ...BYE_LAWS_LIST_2,
+        source_name: 'GCC bye-laws, Schedule II',
+        source_url: 'https://chennaicorporation.gov.in/images/swm_go.pdf',
       },
     ],
   },
@@ -384,7 +394,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used syringe',
     aliases: ['syringe', 'needle', 'injection needle', 'used needle', 'sharps'],
     question: null,
-    verified: true,
+    verified: false,
     outcomes: [
       {
         answer: null,
@@ -393,7 +403,8 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
         reason: 'Used syringes are hazardous sharps requiring safe special-waste collection.',
         prepare: 'Place immediately inside a puncture-proof rigid container, seal and label it "Sharps", and route to the black special waste stream.',
         warning: 'SHARPS WARNING: Never recap bent needles or drop loose syringes in thin plastic bags.',
-        ...RULES_SANITARY_SPECIAL,
+        source_name: 'Pending official confirmation',
+        source_url: '',
       },
     ],
   },

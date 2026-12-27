@@ -21,7 +21,13 @@ import {
   type MaterialImpactFactor,
 } from '../data/impactFactors';
 import { BIN_META, type WasteCategory, type WasteItem } from '../data/wasteCatalog';
-import { calculateImpactSummary, formatWeight } from '../utils/impactMetrics';
+import {
+  calculateImpactSummary,
+  formatWeight,
+  getItemCo2UnavailableReason,
+  type MetricUnavailableReason,
+  type UnavailableReasonKind,
+} from '../utils/impactMetrics';
 
 interface ImpactBreakdownProps {
   sortedItems: WasteItem[];
@@ -36,6 +42,31 @@ function renderBinIcon(category: WasteCategory, className = 'w-3.5 h-3.5') {
   if (category === 'wet') return <Leaf className={className} />;
   if (category === 'sanitary') return <AlertTriangle className={className} />;
   return <Shield className={className} />;
+}
+
+const REASON_ACCENT_CSS: Record<UnavailableReasonKind, string> = {
+  no_eligible_waste: '#a3b8ad',
+  missing_factor: '#e0be78',
+  insufficient_info: '#79bef0',
+};
+
+function UnavailableMetricBlock({ reason }: { reason: MetricUnavailableReason }) {
+  return (
+    <div data-unavailable-reason={reason.kind} className="mt-1 space-y-1">
+      <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] leading-tight">
+        Unavailable
+      </p>
+      <p
+        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
+        style={{ color: REASON_ACCENT_CSS[reason.kind] }}
+      >
+        {reason.categoryLabel}
+      </p>
+      <p className="text-[11px] leading-snug text-[var(--color-lab-muted)]">
+        {reason.explanation}
+      </p>
+    </div>
+  );
 }
 
 function formatFactorCell(value: number | null, decimals: number, suffix = ''): string {
@@ -205,6 +236,12 @@ function MethodologyPanel({
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#7de0b1]">
               Material-Specific Factor Table (Per 1 kg Segregated)
             </h4>
+            <p className="text-[11px] text-[var(--color-lab-muted)] leading-relaxed">
+              Cells marked <strong className="text-[var(--color-lab-ink)]">Unavailable</strong> or{' '}
+              <strong className="text-[var(--color-lab-ink)]">N/A</strong> reflect non-eligible
+              waste streams, missing published material-specific factors, or insufficient material
+              subtype detail—see each row&apos;s Basis &amp; Assumptions note.
+            </p>
             <div className="overflow-x-auto rounded-lg border border-[var(--color-lab-border)]">
               <table className="w-full text-left border-collapse min-w-[880px]">
                 <thead>
@@ -335,7 +372,7 @@ export function ImpactBreakdown({
     return (
       <section
         id="impact"
-        className="max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-6"
+        className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-6"
       >
         <div className="rounded-xl border border-dashed border-[var(--color-lab-border)] bg-[var(--color-lab-surface)] px-8 py-14 text-center">
           <p className="text-xs font-medium tracking-wide text-[#52c790] mb-2">
@@ -370,7 +407,7 @@ export function ImpactBreakdown({
   return (
     <section
       id="impact"
-      className="max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-10"
+      className="scroll-mt-16 max-w-[1320px] mx-auto px-6 md:px-10 py-14 border-t border-[var(--color-lab-border)] space-y-10"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
@@ -445,14 +482,9 @@ export function ImpactBreakdown({
                 </p>
               </>
             ) : (
-              <>
-                <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] mt-1">
-                  Unavailable
-                </p>
-                <p className="text-[11px] text-[var(--color-lab-muted)] mt-1.5">
-                  No reliable factor for sorted items
-                </p>
-              </>
+              summary.co2AvoidedKg.unavailableReason && (
+                <UnavailableMetricBlock reason={summary.co2AvoidedKg.unavailableReason} />
+              )
             )}
           </div>
 
@@ -473,14 +505,9 @@ export function ImpactBreakdown({
                 </p>
               </>
             ) : (
-              <>
-                <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] mt-1">
-                  Unavailable
-                </p>
-                <p className="text-[11px] text-[var(--color-lab-muted)] mt-1.5">
-                  No reliable net energy factor
-                </p>
-              </>
+              summary.energySavedKwh.unavailableReason && (
+                <UnavailableMetricBlock reason={summary.energySavedKwh.unavailableReason} />
+              )
             )}
           </div>
 
@@ -501,14 +528,9 @@ export function ImpactBreakdown({
                 </p>
               </>
             ) : (
-              <>
-                <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] mt-1">
-                  Unavailable
-                </p>
-                <p className="text-[11px] text-[var(--color-lab-muted)] mt-1.5">
-                  No reliable factor for sorted items
-                </p>
-              </>
+              summary.waterSavedLiters.unavailableReason && (
+                <UnavailableMetricBlock reason={summary.waterSavedLiters.unavailableReason} />
+              )
             )}
           </div>
 
@@ -529,14 +551,9 @@ export function ImpactBreakdown({
                 </p>
               </>
             ) : (
-              <>
-                <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] mt-1">
-                  Unavailable
-                </p>
-                <p className="text-[11px] text-[var(--color-lab-muted)] mt-1.5">
-                  Applies to compostable wet waste
-                </p>
-              </>
+              summary.compostYieldGrams.unavailableReason && (
+                <UnavailableMetricBlock reason={summary.compostYieldGrams.unavailableReason} />
+              )
             )}
           </div>
 
@@ -556,18 +573,13 @@ export function ImpactBreakdown({
                 <p className="text-[11px] text-[var(--color-lab-muted)] mt-1 tabular-nums">
                   {summary.methanePreventedGrams.value > 0
                     ? `CH₄ gas · reflected in CO₂e`
-                    : `Inert stream · ${summary.methanePreventedGrams.modeledCount}/${summary.totalItems} modeled`}
+                    : `Non-biodegradable · 0 landfill CH₄`}
                 </p>
               </>
             ) : (
-              <>
-                <p className="font-mono text-lg font-semibold text-[var(--color-lab-muted)] mt-1">
-                  Unavailable
-                </p>
-                <p className="text-[11px] text-[var(--color-lab-muted)] mt-1.5">
-                  No reliable factor for sorted items
-                </p>
-              </>
+              summary.methanePreventedGrams.unavailableReason && (
+                <UnavailableMetricBlock reason={summary.methanePreventedGrams.unavailableReason} />
+              )
             )}
           </div>
         </div>
@@ -726,6 +738,20 @@ export function ImpactBreakdown({
                       style={{ width: `${pct}%`, backgroundColor: meta.accentCss }}
                     />
                   </div>
+                  {row.co2AvoidedKg === null && row.co2UnavailableReason && (
+                    <p
+                      data-unavailable-reason={row.co2UnavailableReason.kind}
+                      className="text-[11px] text-[var(--color-lab-muted)] mt-1.5 leading-snug"
+                    >
+                      <span
+                        className="font-semibold"
+                        style={{ color: REASON_ACCENT_CSS[row.co2UnavailableReason.kind] }}
+                      >
+                        {row.co2UnavailableReason.categoryLabel}:
+                      </span>{' '}
+                      {row.co2UnavailableReason.explanation}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -770,6 +796,7 @@ export function ImpactBreakdown({
                 .reverse()
                 .map(({ item, impact }) => {
                   const meta = BIN_META[item.category];
+                  const co2Reason = getItemCo2UnavailableReason(item, impact);
                   return (
                     <tr
                       key={`${item.id}-${item.name}`}
@@ -799,11 +826,29 @@ export function ImpactBreakdown({
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[var(--color-lab-ink)] whitespace-nowrap">
                         ~{item.weightGrams} g
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right align-top">
                         {impact.co2AvoidedKg !== null ? (
-                          <span className="text-[#5cd69d]">~{impact.co2AvoidedKg.toFixed(3)} kg</span>
+                          <span className="font-mono tabular-nums whitespace-nowrap text-[#5cd69d]">
+                            ~{impact.co2AvoidedKg.toFixed(3)} kg
+                          </span>
                         ) : (
-                          <span className="text-[var(--color-lab-muted)]">Unavailable</span>
+                          <div
+                            data-unavailable-reason={co2Reason?.kind}
+                            className="ml-auto max-w-[220px] space-y-0.5"
+                          >
+                            <p className="font-mono text-[var(--color-lab-muted)]">Unavailable</p>
+                            {co2Reason && (
+                              <p className="text-[11px] leading-snug text-[var(--color-lab-muted)]">
+                                <span
+                                  className="font-semibold"
+                                  style={{ color: REASON_ACCENT_CSS[co2Reason.kind] }}
+                                >
+                                  {co2Reason.categoryLabel}:
+                                </span>{' '}
+                                {co2Reason.explanation}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="py-3.5 px-5 text-[var(--color-lab-muted)] max-w-sm">

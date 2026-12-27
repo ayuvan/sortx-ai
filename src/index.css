@@ -1081,3 +1081,336 @@
     transition: none !important;
   }
 }
+
+/* ── SortX AI Glowing Conic-Gradient Search Bar (Adapted from search_bar.jsx) ── */
+.sortx-search-wrap {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+
+.sortx-search-grid {
+  position: absolute;
+  inset: -14px -16px;
+  background-image:
+    linear-gradient(to right, rgba(52, 199, 136, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(52, 199, 136, 0.08) 1px, transparent 1px);
+  background-size: 1rem 1rem;
+  background-position: center center;
+  z-index: -1;
+  filter: blur(0.6px);
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 72% 85% at 50% 50%, rgba(0, 0, 0, 0.9) 18%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 85% at 50% 50%, rgba(0, 0, 0, 0.9) 18%, transparent 100%);
+}
+
+.sortx-search-poda {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 6px;
+}
+
+.sortx-search-white,
+.sortx-search-border,
+.sortx-search-dark-bg,
+.sortx-search-glow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  border-radius: 12px;
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.sortx-search-main {
+  position: relative;
+  width: 100%;
+}
+
+.sortx-search-input {
+  width: 100%;
+  height: 56px;
+  background-color: #070e0b;
+  border: none;
+  border-radius: 10px;
+  color: #edf5f0;
+  padding-inline: 58px;
+  font-size: 0.9375rem;
+  transition: background-color 200ms ease;
+}
+
+.sortx-search-input::placeholder {
+  color: #7c9688;
+}
+
+.sortx-search-input:focus {
+  outline: none;
+  background-color: #09130f;
+}
+
+.sortx-search-input:disabled {
+  opacity: 0.65;
+}
+
+.sortx-search-accent-mask {
+  pointer-events: none;
+  width: 34px;
+  height: 22px;
+  position: absolute;
+  background: #34d399;
+  top: 12px;
+  left: 10px;
+  filter: blur(20px);
+  opacity: 0.68;
+  transition: all 2s ease;
+  z-index: 0;
+}
+
+.sortx-search-main:hover > .sortx-search-accent-mask {
+  opacity: 0;
+}
+
+.sortx-search-white {
+  inset: 3px;
+  border-radius: 10px;
+  filter: blur(2px);
+}
+
+.sortx-search-white::before {
+  content: "";
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(83deg);
+  position: absolute;
+  width: 1900px;
+  height: 1900px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  filter: brightness(1.35);
+  background-image: conic-gradient(
+    rgba(0, 0, 0, 0) 0%,
+    #6ee7b7,
+    rgba(0, 0, 0, 0) 8%,
+    rgba(0, 0, 0, 0) 50%,
+    #38bdf8,
+    rgba(0, 0, 0, 0) 58%
+  );
+  transition: transform 2s ease;
+}
+
+.sortx-search-border {
+  inset: 5px;
+  border-radius: 11px;
+  filter: blur(0.5px);
+}
+
+.sortx-search-border::before {
+  content: "";
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(70deg);
+  position: absolute;
+  width: 1900px;
+  height: 1900px;
+  filter: brightness(1.3);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-image: conic-gradient(
+    #0e1b16,
+    #1b8a5f 5%,
+    #0e1b16 14%,
+    #0e1b16 50%,
+    #34d399 60%,
+    #0e1b16 64%
+  );
+  transition: transform 2s ease;
+}
+
+.sortx-search-dark-bg {
+  inset: 2px;
+}
+
+.sortx-search-dark-bg::before {
+  content: "";
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(82deg);
+  position: absolute;
+  width: 1900px;
+  height: 1900px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-image: conic-gradient(
+    rgba(0, 0, 0, 0),
+    #0b4f36,
+    rgba(0, 0, 0, 0) 10%,
+    rgba(0, 0, 0, 0) 50%,
+    #16654e,
+    rgba(0, 0, 0, 0) 60%
+  );
+  transition: transform 2s ease;
+}
+
+.sortx-search-glow {
+  inset: -14px -8px;
+  overflow: hidden;
+  filter: blur(28px);
+  opacity: 0.42;
+}
+
+.sortx-search-glow::before {
+  content: "";
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(60deg);
+  position: absolute;
+  width: 2200px;
+  height: 2200px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-image: conic-gradient(
+    #000,
+    #158057 5%,
+    #000 38%,
+    #000 50%,
+    #34d399 60%,
+    #000 87%
+  );
+  transition: transform 2s ease;
+}
+
+.sortx-search-poda:hover > .sortx-search-dark-bg::before {
+  transform: translate(-50%, -50%) rotate(-98deg);
+}
+.sortx-search-poda:hover > .sortx-search-glow::before {
+  transform: translate(-50%, -50%) rotate(-120deg);
+}
+.sortx-search-poda:hover > .sortx-search-white::before {
+  transform: translate(-50%, -50%) rotate(-97deg);
+}
+.sortx-search-poda:hover > .sortx-search-border::before {
+  transform: translate(-50%, -50%) rotate(-110deg);
+}
+
+.sortx-search-poda:focus-within > .sortx-search-dark-bg::before {
+  transform: translate(-50%, -50%) rotate(442deg);
+  transition: transform 4s ease;
+}
+.sortx-search-poda:focus-within > .sortx-search-glow::before {
+  transform: translate(-50%, -50%) rotate(420deg);
+  transition: transform 4s ease;
+}
+.sortx-search-poda:focus-within > .sortx-search-white::before {
+  transform: translate(-50%, -50%) rotate(443deg);
+  transition: transform 4s ease;
+}
+.sortx-search-poda:focus-within > .sortx-search-border::before {
+  transform: translate(-50%, -50%) rotate(430deg);
+  transition: transform 4s ease;
+}
+
+@keyframes sortxSearchRotate {
+  100% {
+    transform: translate(-50%, -50%) rotate(450deg);
+  }
+}
+
+.sortx-search-icon-btn {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  z-index: 3;
+  background: transparent;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.sortx-search-icon-btn:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.14);
+}
+
+.sortx-search-icon-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.sortx-search-filter-border {
+  height: 42px;
+  width: 40px;
+  position: absolute;
+  overflow: hidden;
+  top: 7px;
+  right: 7px;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sortx-search-filter-border::before {
+  content: "";
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  filter: brightness(1.35);
+  background-image: conic-gradient(
+    rgba(0, 0, 0, 0),
+    #4ec48d,
+    rgba(0, 0, 0, 0) 50%,
+    rgba(0, 0, 0, 0) 50%,
+    #34d399,
+    rgba(0, 0, 0, 0) 100%
+  );
+  animation: sortxSearchRotate 4s linear infinite;
+}
+
+.sortx-search-upload-btn-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  width: 38px;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #10261d, #070e0b, #143628);
+  border: 1px solid transparent;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.sortx-search-upload-btn-inner:hover:not(:has(:disabled)) {
+  background: linear-gradient(180deg, #17382b, #0c1813, #1c4a37);
+}
+
+.sortx-search-upload-btn-inner:active:not(:has(:disabled)) {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortx-search-white::before,
+  .sortx-search-border::before,
+  .sortx-search-dark-bg::before,
+  .sortx-search-glow::before,
+  .sortx-search-filter-border::before,
+  .sortx-search-accent-mask {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
