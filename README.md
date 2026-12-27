@@ -250,7 +250,7 @@ The 2026 Rules give green, blue and red for public bins. **We found no official 
 
 | Person | Work |
 | --- | --- |
-| Yuvan Siddharth Ashok Raj (Ayuvan) | Frontend, GitHub repository and Render hosting |
+| Yuvan Siddharth Ashok Raj (ayuvan) | Frontend, GitHub repository and Render hosting |
 | Shree Versha (Shreeversha) | Frontend and the first version of this README |
 | Akshay Kumara T | Backend: API, search, database, reports, AI routes and tests |
 
