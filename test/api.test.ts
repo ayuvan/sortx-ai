@@ -101,7 +101,7 @@ test('unknown has no item when nothing matched', async () => {
 });
 
 test('unknown includes the item when its bin is not settled, but never a bin', async () => {
-  for (const path of ['/api/search?q=coconut%20shell', '/api/items/pizza-box/result?answer=greasy']) {
+  for (const path of ['/api/search?q=thermocol', '/api/items/pizza-box/result?answer=greasy']) {
     const { status, body } = await get(path);
     assert.equal(status, 200);
     assert.deepEqual(Object.keys(body), ['status', 'query', 'message', 'item']);

@@ -172,7 +172,8 @@ test('Section 8: all 20 guide test items resolve as specified', () => {
     {
       q: 'coconut shell',
       check: (r) => {
-        assert.equal(r.status, 'unknown');
+        assert.equal(r.status, 'found');
+        if (r.status === 'found') assert.equal(r.result.bin, 'wet');
       },
     },
     {
