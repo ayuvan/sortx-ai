@@ -321,3 +321,13 @@ test('every research link is https, and nothing is marked verified yet', () => {
     for (const outcome of item.outcomes) assert.match(outcome.source_url, /^https:\/\//, item.id);
   }
 });
+
+test('every bin with a source links to a government document, and only paper cup has none', () => {
+  const official = /^https:\/\/(www\.mpcb\.gov\.in|chennaicorporation\.gov\.in|nirdpr\.org\.in)\/.+\.pdf#page=\d+$/;
+  for (const item of INITIAL_GUIDE_ITEMS) {
+    for (const outcome of item.outcomes.filter((o) => o.bin)) {
+      if (item.id === 'paper-cup') assert.equal(outcome.source_url, '');
+      else assert.match(outcome.source_url, official, item.id);
+    }
+  }
+});

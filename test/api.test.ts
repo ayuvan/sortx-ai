@@ -65,10 +65,16 @@ test('found has exactly the agreed fields', async () => {
       reason: 'Clean dry newspaper is recyclable paper fibre.',
       prepare: 'Keep it dry and flat, away from food grease or moisture.',
       warning: null,
-      source_name: null,
-      source_url: null,
+      source_name: 'Chennai Solid Waste Management Bye-Laws 2019, Schedule II',
+      source_url: 'https://chennaicorporation.gov.in/images/swm_go.pdf#page=21',
     },
   });
+});
+
+test('an item without a source sends null for the source name and link', async () => {
+  const { body } = await search('paper cup');
+  assert.equal(body.result.source_name, null);
+  assert.equal(body.result.source_url, null);
 });
 
 test('question has exactly the agreed fields', async () => {
