@@ -344,14 +344,14 @@ test('gibberish and new items stay unknown', async () => {
 });
 
 test('the guide, not the AI, chooses the bin for a photo', () => {
-  const found = buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Newspaper');
+  const found = buildPhotoReply(INITIAL_GUIDE_ITEMS, ['Newspaper']);
   assert.deepEqual(Object.keys(found), ['name', 'guide']);
   assert.equal(found.name, 'Newspaper');
   assert.equal(found.guide.status, 'found');
-  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Pizza box').guide.status, 'question');
-  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, 'Unlabelled packet').guide.status, 'unknown');
+  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, ['Pizza box']).guide.status, 'question');
+  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, ['Unlabelled packet']).guide.status, 'unknown');
   for (const unclear of ['not_sure', 'Not sure', '', '???']) {
-    const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, unclear);
+    const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, [unclear]);
     assert.equal(reply.name, null);
     assert.equal(reply.guide.status, 'unknown');
   }
@@ -424,4 +424,28 @@ test('plain Node can load the server code', () => {
     env: { ...process.env, NODE_OPTIONS: '' },
     stdio: 'pipe',
   });
+});
+
+test('a photo of several items offers a button for each one in the guide', () => {
+  const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, ['Newspaper', 'Banana peel', 'umbrella', 'newspaper', 'not_sure']);
+  assert.equal(reply.name, 'Newspaper, Banana peel, umbrella');
+  assert.deepEqual(reply.guide, {
+    status: 'choose',
+    matches: [{ id: 'newspaper', name: 'Newspaper' }, { id: 'banana-peel', name: 'Banana peel' }],
+  });
+});
+
+test('several items that are not in the guide get no bin and no AI estimate', () => {
+  const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, ['umbrella', 'leather belt']);
+  assert.equal(reply.name, null); // the page only asks the AI for a bin when there is a name
+  assert.equal(reply.guide.status, 'unknown');
+  assert.match(JSON.stringify(reply.guide), /umbrella, leather belt/);
+});
+
+test('a photo reply never has more than 5 items or a name over 80 letters', () => {
+  const reply = buildPhotoReply(INITIAL_GUIDE_ITEMS, INITIAL_GUIDE_ITEMS.map((item) => item.name));
+  assert.equal(reply.guide.status, 'choose');
+  if (reply.guide.status === 'choose') assert.equal(reply.guide.matches.length, 5);
+  assert.ok(reply.name && reply.name.length <= 80);
+  assert.equal(buildPhotoReply(INITIAL_GUIDE_ITEMS, []).name, null);
 });
