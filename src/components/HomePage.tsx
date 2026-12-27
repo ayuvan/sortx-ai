@@ -1264,7 +1264,7 @@ export function HomePage({
                   Meet SortX and Its Future Plans
                 </h2>
                 <p className="text-[15px] leading-relaxed text-[#a8bab0] mb-8">
-                  SORTX combines high-speed RGB imaging with near-infrared spectral analysis to classify resins, fibers, metals, glass, and organic moisture content—before directing each item cleanly into dry recovery, wet composting, sanitary, or special care.
+                  In the near future, SORTX plans to combine high-speed RGB imaging with near-infrared spectral analysis to classify resins, fibers, metals, glass, and organic moisture content—before directing each item cleanly into dry recovery, wet composting, sanitary, or special care.
                 </p>
 
                 <div className="border-t border-[#263830] pt-6">
