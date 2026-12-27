@@ -39,7 +39,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Vegetable peels',
     aliases: ['veggie peels', 'vegetable trimmings', 'veg trimmings', 'veg scraps', 'kaai thol', 'sabzi chilka'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -57,7 +57,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Leftover rice',
     aliases: ['cooked rice', 'leftover cooked rice', 'old rice', 'sadam', 'chawal'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -75,7 +75,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Newspaper',
     aliases: ['daily newspaper', 'daily newspaper stack', 'newsprint', 'seithithal', 'akhbar'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -93,7 +93,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Empty plastic bottle',
     aliases: ['plastic bottle', 'plastic pet bottle', 'pet bottle', 'water bottle', 'mineral water bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -111,7 +111,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Metal drink can',
     aliases: ['aluminum soda can', 'aluminium can', 'aluminum can', 'soda can', 'drink can', 'tin can', 'steel soup tin'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -129,7 +129,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used sanitary pad',
     aliases: ['sanitary pad', 'sanitary napkin', 'used napkin', 'period pad', 'menstrual pad'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -147,7 +147,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used diaper',
     aliases: ['diaper', 'baby diaper', 'adult diaper', 'nappy'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -165,7 +165,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used battery',
     aliases: ['battery', 'batteries', 'aa battery', 'aaa battery', 'button cell', 'dry cell'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -183,7 +183,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Expired tablets',
     aliases: ['expired medicine', 'expired medicines', 'tablets', 'pills', 'old medicine'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -201,7 +201,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Old phone charger',
     aliases: ['phone charger', 'charger', 'usb cable', 'charging cable', 'broken charger', 'e-waste cable'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -275,7 +275,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Milk packet',
     aliases: ['milk pouch', 'milk cover', 'plastic milk packet'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -312,7 +312,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Broken drinking glass',
     aliases: ['broken glass', 'broken tumbler', 'shattered glass', 'glass shards'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -330,7 +330,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Broken tube light',
     aliases: ['tube light', 'fluorescent tube', 'broken fluorescent lamp', 'tubelight'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -348,7 +348,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Paint tin',
     aliases: ['paint can', 'empty paint tin', 'old paint', 'chemical tin', 'thinner can'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -366,7 +366,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Coconut shell',
     aliases: ['hard coconut shell', 'coconut', 'thengai oodu', 'nariyal khol'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -384,7 +384,7 @@ export const INITIAL_GUIDE_ITEMS: GuideItem[] = [
     name: 'Used syringe',
     aliases: ['syringe', 'needle', 'injection needle', 'used needle', 'sharps'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,

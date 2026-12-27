@@ -58,7 +58,7 @@ test('found has exactly the agreed fields', async () => {
   assert.equal(status, 200);
   assert.deepEqual(body, {
     status: 'found',
-    item: { id: 'newspaper', name: 'Newspaper', verified: false },
+    item: { id: 'newspaper', name: 'Newspaper', verified: true },
     result: {
       bin: 'dry',
       colour: 'blue',

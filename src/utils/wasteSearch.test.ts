@@ -315,9 +315,14 @@ test('the unsettled answers of the new questions give no bin', () => {
   }
 });
 
-test('every research link is https, and nothing is marked verified yet', () => {
-  for (const item of INITIAL_GUIDE_ITEMS.slice(20)) {
-    assert.equal(item.verified, false, item.id);
+test('only items a teammate checked are verified, and each has a bin and a source', () => {
+  const unverified = INITIAL_GUIDE_ITEMS.filter((i) => !i.verified).map((i) => i.id);
+  assert.deepEqual(unverified, [
+    'pizza-box', 'food-stained-foil', 'paper-cup', 'blue-powder-unlabelled', 'thermocol-packaging',
+    'used-tissue-paper', 'used-razor-blade', 'used-bandage', 'used-cotton', 'used-face-mask',
+  ]);
+  for (const item of INITIAL_GUIDE_ITEMS.filter((i) => i.verified)) {
+    assert.ok(item.outcomes[0].bin, item.id);
     for (const outcome of item.outcomes) assert.match(outcome.source_url, /^https:\/\//, item.id);
   }
 });

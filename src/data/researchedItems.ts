@@ -12,7 +12,7 @@ import {
 } from './sources.ts';
 
 // Items 21 to 60 of the team's research sheet, Test_Items_Chennai_Waste_Bins.xlsx.
-// Every item stays `verified: false` until a teammate has opened its source and agreed.
+// `verified: true` means a teammate opened the source and agreed (27 Dec, Source_Checklist.xlsx).
 // `bin: null` means the sources do not settle the bin, so the app says "Not sure".
 
 export const RESEARCHED_ITEMS: GuideItem[] = [
@@ -21,7 +21,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Corrugated cardboard box',
     aliases: ['cardboard', 'carton box', 'attai petti', 'gatta box', 'cardboard box', 'shipping box'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -39,7 +39,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Clear glass jar',
     aliases: ['glass bottle', 'jam jar', 'pickle jar', 'kannadi jaadi', 'glass jar'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -57,7 +57,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Banana peel',
     aliases: ['banana skin', 'vazhaipazha thol', 'kele ka chilka', 'kela chilka'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -75,7 +75,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Coffee grounds',
     aliases: ['used coffee powder', 'coffee waste', 'filter coffee powder', 'used coffee grounds'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -93,7 +93,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Apple core',
     aliases: ['apple waste', 'half eaten apple', 'apple seeds', 'apple scraps', 'fruit core'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -111,7 +111,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Orange peels',
     aliases: ['orange skin', 'orange thol', 'santre ka chilka', 'mosambi peel', 'citrus peels', 'orange peel'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -129,7 +129,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Crushed eggshells',
     aliases: ['egg shell', 'muttai odu', 'ande ka chilka', 'eggshell'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -147,7 +147,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used loose tea leaves',
     aliases: ['tea powder waste', 'used tea powder', 'tea thool', 'chai patti', 'tea leaves', 'tea bag', 'tea powder'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -165,7 +165,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Stale bread slices',
     aliases: ['old bread', 'mouldy bread', 'pazhaya bread', 'basi bread', 'stale bread', 'bread'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -183,7 +183,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Garden leaf clippings',
     aliases: ['dry leaves', 'grass cuttings', 'garden waste', 'ilai kuppai', 'leaf clippings', 'garden leaves', 'yard waste'],
     question: 'Is it more than a small bag?',
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: 'small',
@@ -210,7 +210,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Broken glass thermometer',
     aliases: ['mercury thermometer', 'digital thermometer', 'fever thermometer', 'kaichal meter', 'thermometer', 'broken thermometer'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -228,7 +228,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Banana leaf plate',
     aliases: ['banana leaf', 'vazhai ilai', 'kele ka patta', 'leaf plate'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -246,7 +246,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Flower garland',
     aliases: ['poo maalai', 'phool mala', 'puja flowers', 'old flowers'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -264,7 +264,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Fish and meat bones',
     aliases: ['chicken bones', 'meen mul', 'kari elumbu', 'haddi'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -282,7 +282,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Tender coconut',
     aliases: ['elaneer', 'ilaneer', 'nariyal pani shell', 'green coconut'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -300,7 +300,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Biscuit wrapper',
     aliases: ['biscuit cover', 'chocolate wrapper', 'toffee cover', 'sweet wrapper'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -318,7 +318,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Foil-lined chips packet',
     aliases: ['chips packet', 'chips cover', 'snack packet', 'namkeen packet'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -336,7 +336,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Juice carton',
     aliases: ['tetra pack', 'tetra pak', 'juice box', 'mango juice carton'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -354,7 +354,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Plastic carry bag',
     aliases: ['polythene bag', 'plastic cover', 'plastic pai', 'plastic thaili'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -372,7 +372,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Plastic food delivery box',
     aliases: ['parcel box', 'takeaway box', 'biryani box', 'plastic dabba'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -408,7 +408,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Old cloth rags',
     aliases: ['old clothes', 'torn clothes', 'pazhaya thuni', 'purana kapda'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -426,7 +426,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Worn-out footwear',
     aliases: ['old shoes', 'slippers', 'seruppu', 'chappal'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -444,7 +444,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Broken ceramic cup',
     aliases: ['broken mug', 'broken plate', 'broken crockery', 'peengan'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -489,7 +489,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used tampon',
     aliases: ['tampons', 'period tampon', 'menstrual tampon'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -507,7 +507,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'House sweeping dust',
     aliases: ['floor dust', 'sweepings', 'veetu thoosi', 'dhool'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -525,7 +525,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Fused light bulb',
     aliases: ['LED bulb', 'CFL bulb', 'kundu bulb', 'dead bulb', 'light bulb', 'broken bulb'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -543,7 +543,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used bed pad',
     aliases: ['underpad', 'incontinence sheet', 'patient bed pad'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -561,7 +561,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Old mobile phone',
     aliases: ['cell phone', 'smartphone', 'broken mobile', 'purana phone', 'mobile phone'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -579,7 +579,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Power bank',
     aliases: ['portable charger', 'battery bank', 'mobile power bank'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -597,7 +597,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Used razor blade',
     aliases: ['shaving blade', 'razor blade', 'shaving razor', 'savara blade'],
     question: null,
-    verified: false,
+    verified: false, // its source lists razor blades under red, in a guide with only three bins
     outcomes: [
       {
         answer: null,
@@ -615,7 +615,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Toilet cleaner bottle',
     aliases: ['bathroom cleaner', 'phenyl bottle', 'acid bottle', 'bleach bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -633,7 +633,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Mosquito repellent refill',
     aliases: ['mosquito liquid', 'mosquito machine refill', 'kosu marundhu', 'machhar refill', 'pesticide bottle', 'insecticide bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -651,7 +651,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Insect spray can',
     aliases: ['cockroach spray', 'mosquito spray', 'karappan spray', 'aerosol can'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -669,7 +669,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Nail polish bottle',
     aliases: ['nail paint', 'nail polish', 'old cosmetics', 'naga poochu'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
@@ -687,7 +687,7 @@ export const RESEARCHED_ITEMS: GuideItem[] = [
     name: 'Empty medicine strip',
     aliases: ['tablet strip', 'tablet cover', 'maathirai attai', 'dawai ka patta', 'medicine strip', 'medicine bottle', 'syrup bottle'],
     question: null,
-    verified: false,
+    verified: true,
     outcomes: [
       {
         answer: null,
